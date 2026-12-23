@@ -1,9 +1,10 @@
 // 整页测试：jsdom 载入 dist/index.html，canvas 用 @napi-rs/canvas 顶替；模拟手机 390×844 触摸玩第 1 关，截图
 const fs=require('fs');const {JSDOM}=require('jsdom');const NC=require('@napi-rs/canvas');
+const DESK=!!process.env.DESKTOP;const VW=DESK?1440:390,VH=DESK?900:844;
 const html=fs.readFileSync(__dirname+'/../dist/index.html','utf8');const errs=[];
 const dom=new JSDOM(html,{runScripts:'dangerously',pretendToBeVisual:true,url:'https://example.test/',
  beforeParse(win){
-  Object.defineProperty(win,'innerWidth',{value:390,configurable:true});Object.defineProperty(win,'innerHeight',{value:844,configurable:true});
+  Object.defineProperty(win,'innerWidth',{value:VW,configurable:true});Object.defineProperty(win,'innerHeight',{value:VH,configurable:true});
   win.devicePixelRatio=2;
   const P=win.HTMLCanvasElement.prototype;const map=new WeakMap();
   const nc=el=>{let c=map.get(el);if(!c){c=NC.createCanvas(el._w||300,el._h||150);map.set(el,c);}return c;};
@@ -22,15 +23,15 @@ const win=dom.window,doc=win.document;
 win.console.error=(...a)=>errs.push(a.join(' '));
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 // jsdom 没布局：给 #view 一个尺寸
-for(const id of ['view'])Object.defineProperty(doc.getElementById(id)||{},'clientWidth',{value:382});
-const v=doc.getElementById('view');if(v)Object.defineProperty(v,'clientHeight',{value:620});
-function ptr(type,x,y,id=1){const e=new win.Event(type,{bubbles:true,cancelable:true});Object.assign(e,{clientX:x,clientY:y,pointerId:id,pointerType:'touch',isPrimary:true,button:0,buttons:type=='pointerup'?0:1});(doc.getElementById('stage')||doc.body).dispatchEvent(e);}
+for(const id of ['view'])Object.defineProperty(doc.getElementById(id)||{},'clientWidth',{value:DESK?1432:382});
+const v=doc.getElementById('view');if(v)Object.defineProperty(v,'clientHeight',{value:DESK?760:620});
+function ptr(type,x,y,id=1){const e=new win.Event(type,{bubbles:true,cancelable:true});Object.assign(e,{clientX:x,clientY:y,pointerId:id,pointerType:DESK?'mouse':'touch',isPrimary:true,button:0,buttons:type=='pointerup'?0:1});(doc.getElementById('stage')||doc.body).dispatchEvent(e);}
 (async()=>{
   await sleep(300);
   const btns=[...doc.querySelectorAll('button')].filter(b=>/开始/.test(b.textContent));console.log('start buttons',btns.map(b=>b.textContent.trim()));
   btns[0].click();await sleep(1500);
   const G=win.EarGame;console.log('phase',G.phase,'tip',JSON.stringify(G.tip));
-  const cv=doc.getElementById('cv');const shot=n=>fs.writeFileSync(__dirname+'/out/page_'+n+'.png',win.__nc(cv).toBuffer('image/png'));
+  const cv=doc.getElementById('cv');const shot=n=>fs.writeFileSync(__dirname+'/out/page_'+(DESK?'desk_':'')+n+'.png',win.__nc(cv).toBuffer('image/png'));
   shot('a');
   // 找第一块耳屎翘得最高的边：读 world
   const w=G.world;if(!w){console.log('no world accessor; keys',Object.keys(G));}

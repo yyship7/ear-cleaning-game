@@ -103,7 +103,7 @@ var Renderer = (function () {
     // pal: tone 0→1 三色标；thin: 薄处透光色；under: 翘起时露出的底面色
     // edge/inner: 边缘/整体不透明度；hs: 厚度→高度；G: 法线强度；gloss/shin: 高光；film: 厚度影响透明度
     dry:   { pal: [[228, 172, 98], [206, 146, 74], [172, 112, 56]], edge: 0.62, inner: 1.0,  hs: 0.8, G: 2.2, gloss: 0.08, shin: 10, sheen: 0.025, vs: 3.6, thin: [230, 200, 148], under: [222, 196, 152], film: 0.15, gain: 1.1 },
-    flaky: { pal: [[244, 228, 192], [232, 210, 168], [210, 186, 146]], edge: 0.45, inner: 0.94, hs: 0.45, G: 2.0, gloss: 0.12, shin: 14, sheen: 0.03, vs: 4.2, thin: [242, 236, 222], under: [236, 230, 216], film: 0.3, gain: 1.04 },
+    flaky: { pal: [[238, 224, 186], [222, 202, 158], [196, 174, 134]], edge: 0.45, inner: 0.94, hs: 0.45, G: 2.0, gloss: 0.12, shin: 14, sheen: 0.03, vs: 4.2, thin: [242, 236, 222], under: [236, 230, 216], film: 0.3, gain: 1.04 },
     soft:  { pal: [[190, 122, 60], [150, 90, 42], [106, 62, 32]], edge: 0.8, inner: 1.0,  hs: 1.0, G: 1.7, gloss: 0.85, shin: 70, sheen: 0.06, vs: 3.0, thin: [212, 152, 90], under: [180, 126, 74], film: 0.1, gain: 1.1 },
     crust: { pal: [[134, 94, 60], [104, 70, 44], [74, 50, 32]], edge: 0.7, inner: 1.0,  hs: 0.9, G: 2.2, gloss: 0.16, shin: 18, sheen: 0.03, vs: 3.4, thin: [150, 112, 78], under: [140, 108, 80], film: 0.05, gain: 1.0 },
     sheet: { pal: [[240, 200, 112], [228, 174, 80], [206, 146, 60]], edge: 0.34, inner: 0.9, hs: 0.42, G: 2.2, gloss: 0.5, shin: 40, sheen: 0.04, vs: 3.0, thin: [246, 212, 136], under: [238, 214, 160], film: 0.34, gain: 1.16 }
@@ -217,17 +217,17 @@ var Renderer = (function () {
           }
           h = 0.9 * big + 0.4 * big2 + 0.12 * mid * fMid + 0.018 * fine * fFine + 0.07 * fold * fFold;
           Hs[i] = 0.9 * big + 0.4 * big2 + 0.05 * fold * fFold + 0.03 * mid * fMid;   // 高光用的平滑表面
-          // 底色：暖桃粉，深处偏玫红（不要砖褐）
-          R = 238 - 8 * colN; G = 160 - 20 * colN; B = 135 - 12 * colN;
+          // 底色：健康的浅暖肤色（米桃色），深处只是更暗、略暖，不发红
+          R = 247 - 6 * colN; G = 192 - 12 * colN; B = 160 - 12 * colN;
           var deep = 1 - ss(150, 330, r);
-          R -= 8 * deep; G -= 38 * deep; B -= 24 * deep;
+          R -= 18 * deep; G -= 34 * deep; B -= 36 * deep;
           // 血色深浅的斑驳变化（很淡）
           var blush = pn(T2, U * 0.7, V * 0.7 + 500, 31);
           var bl = ss(0.45, 0.85, blush), pale = 1 - ss(0.1, 0.35, blush);
-          R *= 1 + 0.02 * bl; G *= 1 - 0.11 * bl + 0.03 * pale; B *= 1 - 0.07 * bl + 0.02 * pale;
+          R *= 1 + 0.01 * bl; G *= 1 - 0.05 * bl + 0.02 * pale; B *= 1 - 0.04 * bl + 0.02 * pale;
           var fv = 1 + (fine - 0.5) * 0.07 * fFine + (mid - 0.5) * 0.08;
           R *= fv; G *= fv; B *= fv;
-          R *= 1 - 0.07 * pore; G *= 1 - 0.13 * pore; B *= 1 - 0.12 * pore;
+          R *= 1 - 0.07 * pore; G *= 1 - 0.10 * pore; B *= 1 - 0.10 * pore;
           var fl = fold * fFold; R += 5 * fl; G += 6 * fl; B += 6 * fl;
           // 湿润程度：大块变化（有的地方油亮、有的地方哑）
           wet = 0.12 + 0.88 * ss(0.32, 0.78, pn(T2, U * 1.1, V * 1.1 + 300, 31)) * (0.7 + 0.3 * ss(0.3, 0.7, pn(T1, U * 3, V * 3 + 340, 127)));
@@ -334,7 +334,7 @@ var Renderer = (function () {
           if (gl > 0.02 && ndh > 0.9) sp += 0.55 * gl * p32 * (0.3 + 0.7 * wt);   // 少量锐利小亮点
         }
         // 次表面：暗处偏红
-        var sR = shade < 1 ? Math.pow(shade, 0.7) : shade, sG = shade < 1 ? shade * shade : shade, sB = shade < 1 ? shade * shade * 0.97 : shade;
+        var sR = shade < 1 ? Math.pow(shade, 0.8) : shade, sG = shade < 1 ? Math.pow(shade, 1.06) : shade, sB = shade < 1 ? Math.pow(shade, 1.2) : shade;
         d[o] = clamp255(d[o] * sR + 255 * sp);
         d[o + 1] = clamp255(d[o + 1] * sG + 242 * sp);
         d[o + 2] = clamp255(d[o + 2] * sB + 225 * sp);
@@ -409,7 +409,7 @@ var Renderer = (function () {
       var sdx = x0 - LED_X, sdy = y0 - LED_Y, sl = Math.sqrt(sdx * sdx + sdy * sdy) || 1;
       var so = 2.4 * s;
       sdx = sdx / sl * so; sdy = sdy / sl * so;
-      strokeTaper(b, x0 + sdx * 0.3, y0 + sdy * 0.3, x1 + sdx, y1 + sdy, x2 + sdx * 1.6, y2 + sdy * 1.6, w * 1.6, 'rgba(90,30,18,0.08)');
+      strokeTaper(b, x0 + sdx * 0.3, y0 + sdy * 0.3, x1 + sdx, y1 + sdy, x2 + sdx * 1.6, y2 + sdy * 1.6, w * 1.6, 'rgba(90,60,40,0.08)');
       // 毛干：半透明
       var al = 0.55 + 0.2 * rnd();
       strokeTaper(b, x0, y0, x1, y1, x2, y2, w, 'rgba(' + cr + ',' + cg + ',' + cb + ',' + al.toFixed(2) + ')');
@@ -424,7 +424,7 @@ var Renderer = (function () {
         b.beginPath(); b.moveTo(qa, qb); b.quadraticCurveTo(2 * qc - (qa + qe) / 2, 2 * qd - (qb + qf) / 2, qe, qf); b.stroke();
       }
       // 毛根：很淡的小凹点
-      b.fillStyle = 'rgba(140,60,48,0.14)';
+      b.fillStyle = 'rgba(140,96,72,0.12)';
       b.beginPath(); b.arc(x0, y0, w * 0.9, 0, TWO_PI); b.fill();
     }
   }
@@ -457,7 +457,7 @@ var Renderer = (function () {
         pts.push(cx + lx * Math.cos(rot) - ly * Math.sin(rot), cy + lx * Math.sin(rot) + ly * Math.cos(rot));
       }
       // 影
-      b.fillStyle = 'rgba(90,30,20,0.12)';
+      b.fillStyle = 'rgba(90,62,44,0.12)';
       polyFill(b, pts, 0.8 * s, -1.2 * s);
       b.fillStyle = 'rgba(252,246,236,' + (0.42 + 0.3 * rnd()).toFixed(2) + ')';
       polyFill(b, pts, 0, 0);
@@ -487,7 +487,7 @@ var Renderer = (function () {
     var m = g * led;
     if (m > 1) m = 1;
     var deep = (1 - ss(130, 360, r)) * tm;
-    out[0] = m; out[1] = m * (0.95 - 0.19 * deep); out[2] = m * (0.92 - 0.2 * deep);
+    out[0] = m; out[1] = m * (0.96 - 0.1 * deep); out[2] = m * (0.93 - 0.15 * deep);
   }
   var SGN = 128, SG = null;
   function genShade() {
@@ -1409,7 +1409,7 @@ var Renderer = (function () {
       var v = sr[i]; if (v > 1) v = 1; if (v < 0) v = 0;
       if (v > 0.003) any = true;
       var o = i * 4;
-      d[o] = 255; d[o + 1] = 96; d[o + 2] = 92; d[o + 3] = v * 190;
+      d[o] = 255; d[o + 1] = 92; d[o + 2] = 90; d[o + 3] = v * 225;
     }
     redCtx.putImageData(redImg, 0, 0);
     redAny = any;

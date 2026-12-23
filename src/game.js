@@ -743,6 +743,7 @@
     if (!(s > 0)) s = Math.floor(Math.min(W.innerWidth || 320, (W.innerHeight || 480) - 140));
     s = Math.max(160, s);
     dpr = Math.min(W.devicePixelRatio || 1, 2);
+    if (s * dpr > 1440) dpr = Math.max(1, 1440 / s);   // 电脑大屏：限制画布像素，保持流畅
     if (s !== canvasCss || !layout.done) {
       canvasCss = s;
       el.canvas.style.width = s + 'px';
