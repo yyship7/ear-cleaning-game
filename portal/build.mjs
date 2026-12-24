@@ -22,7 +22,7 @@ function page(target) {
   // 游戏脚本先不执行，等平台 SDK 准备好再由 plat.js 按顺序执行
   let n = 0; h = h.replace(/<script>/g, () => (n++, '<script type="text/plain" data-game>'));
   if (!n) throw new Error('没有找到游戏脚本');
-  const conf = { platform: target === 'itch' ? 'none' : target, keys: cfg.saveKeys };
+  const conf = { platform: target === 'itch' ? 'none' : target, keys: cfg.saveKeys, version: cfg.version };
   h = h.replace('</head>', () => `${SDK[target]}\n<script>window.__PLAT=${JSON.stringify(conf)}</script>\n<script>\n${plat}</script>\n</head>`);
   const ext = [...h.matchAll(/(?:src|href)="(https?:\/\/[^"]+)"/g)].map(m => m[1]).filter(u => !SDK[target].includes(u));
   if (ext.length) throw new Error('还有外部资源：' + ext.join(', '));

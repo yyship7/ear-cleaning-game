@@ -1,6 +1,7 @@
 /* plat.js：平台层。只在“平台包”里加载，网站版没有它，游戏里的 window.Plat 判断都会跳过。
- * window.__PLAT = { platform: 'crazygames' | 'playgama' | 'none' | 'demo', keys: [存档键名] }，由 portal/build.mjs 写入。
+ * window.__PLAT = { platform: 'crazygames' | 'playgama' | 'none' | 'demo', keys: [存档键名], version: 版本号 }，由 portal/build.mjs 写入。
  * 负责：初始化平台 SDK → 换上平台存档 → 启动游戏；通关间隙广告、自愿看的奖励广告；放广告时停游戏、关声音。
+ * 还负责记关卡进度（第几关、用时、过没过），只发给 Playgama 自带的统计，不含任何个人信息；其他平台不发。
  * 'demo' 用假广告走一遍流程，只用来自测，不要上传。
  */
 (function () {
@@ -63,12 +64,13 @@
   // interstitial / rewarded：开始放时调 opened()，结束时调 closed(拿到奖励没有)
   var none = {
     init: function () { return Promise.resolve(); }, start: function () {}, stop: function () {}, happy: function () {}, ready: function () {},
-    canReward: function () { return false; }, interstitial: function (o, c) { c(false); }, rewarded: function (o, c) { c(false); }
+    track: function () {}, canReward: function () { return false; }, interstitial: function (o, c) { c(false); }, rewarded: function (o, c) { c(false); }
   };
   var adapters = {
     none: none,
     demo: Object.assign({}, none, {
       log: [], start: function () { this.log.push('start'); }, stop: function () { this.log.push('stop'); }, happy: function () { this.log.push('happy'); }, ready: function () { this.log.push('ready'); },
+      events: [], track: function (name, data) { this.events.push([name, data]); },
       canReward: function () { return true; },
       interstitial: function (o, c) { this.log.push('interstitial'); o(); setTimeout(function () { c(false); }, 400); },
       rewarded: function (o, c) { this.log.push('rewarded'); o(); setTimeout(function () { c(true); }, 400); }
@@ -111,6 +113,7 @@
     playgama: Object.assign({}, none, {
       init: function () {
         var me = this, B = W.bridge;
+        quiet(function () { B.gameVersion = C.version || null; });
         return B.initialize().then(function () {
           me.B = B;
           var E = B.EVENT_NAME;
@@ -136,6 +139,7 @@
       msg: function (m) { var B = this.B; if (B) quiet(function () { var p = B.platform.sendMessage(m); if (p && p.catch) p.catch(function () {}); }); },
       ready: function () { this.msg('game_ready'); }, start: function () { this.msg('gameplay_started'); }, stop: function () { this.msg('gameplay_stopped'); },
       happy: function () { this.msg('player_got_achievement'); },
+      track: function (name, data) { var B = this.B; if (B && B.analytics && B.analytics.send) B.analytics.send(name, data); },   // Bridge 2.3 起才有
       canReward: function () { return !!(this.B && this.B.advertisement.isRewardedSupported); },
       interstitial: function (o, c) { this.job = { kind: 'interstitial', opened: o, closed: c }; this.B.advertisement.showInterstitial('next_level'); },
       rewarded: function (o, c, id) { this.job = { kind: 'rewarded', opened: o, closed: c }; this.B.advertisement.showRewarded(id); }
@@ -159,6 +163,24 @@
     Plat.stop();
     try { A[kind](function () { if (ended) return; opened = true; setBlock('ad', true); }, end, id); } catch (e) { end(false); }
   }
+  // ---------------------------------------------------------------- 关卡进度：start 之后必有 complete / fail / quit 之一；直接关网页的只有 start
+  var run = null, lastRun = null, tries = {};
+  // 用时按画面帧累计：暂停、放广告、切到后台都不算
+  var lastFrame = 0;
+  realRaf(function tick(t) {
+    if (run && playing && !frozen) run.t += Math.min(1, Math.max(0, (t - lastFrame) / 1000));
+    lastFrame = t; realRaf(tick);
+  });
+  function track(name, r, more) {
+    var d = { level: r.level, mode: r.mode, attempt: r.attempt }, k;
+    if (name !== 'level_start') d.seconds = Math.round(r.t);
+    if (r.revived) d.revived = 1;
+    for (k in r.info) d[k] = r.info[k];
+    for (k in more) d[k] = more[k];
+    quiet(function () { A.track(name, d); });
+  }
+  function endRun(name, more) { if (!run) return; track(name, run, more); lastRun = run; run = null; }
+
   var Plat = W.Plat = {
     platform: C.platform, adapter: A, rule: RULE,
     get canReward() { return !!quiet(function () { return A.canReward(); }); },
@@ -167,6 +189,16 @@
     play: function () { if (booting) { wants = true; return; } if (!playing) { playing = true; A.start(); } },
     stop: function () { wants = false; if (playing) { playing = false; A.stop(); } },
     happy: function () { A.happy(); },
+    levelStart: function (level, mode, info) {
+      endRun('level_quit');                                    // 没打完就重开或换关
+      var key = mode + level; tries[key] = (tries[key] || 0) + 1;
+      run = { level: level, mode: mode, attempt: tries[key], info: info || {}, t: 0 };
+      track('level_start', run);
+    },
+    levelStep: function (step) { if (run) track('level_step', run, { step: step }); },
+    levelEnd: function (won, more) { endRun(won ? 'level_complete' : 'level_fail', more); },
+    levelQuit: function () { endRun('level_quit'); },
+    levelRevive: function () { if (!run && lastRun) { run = lastRun; run.revived = 1; } },   // 失败后看广告接着玩
     // 玩家点了“下一关”：该放广告就先放，放完（或放不了）再继续
     next: function (go) {
       levels++;

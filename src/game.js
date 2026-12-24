@@ -323,7 +323,7 @@
     show(null);
     sfx('play', 'start');
     lastNow = 0;
-    if (W.Plat) Plat.play();
+    if (W.Plat) { Plat.levelStart(mode === 'endless' ? endlessRound : levelIdx + 1, mode); Plat.play(); }
   }
 
   function startLevel(i) {
@@ -364,7 +364,7 @@
   }
   function toMenu(screen) {
     phase = 'menu'; mode = 'menu';
-    if (W.Plat) Plat.stop();
+    if (W.Plat) { Plat.stop(); Plat.levelQuit(); }
     clearPointers();
     sfx('stopAmbient');
     if (screen === 'scr-select') buildSelect();
@@ -398,6 +398,7 @@
     var sheets = typeof st.wholeSheets === 'number' ? st.wholeSheets : counts.whole;
     var tears = typeof st.tears === 'number' ? st.tears : counts.tears;
     var stars = calcStars(elapsed, painSec, sheets, def);
+    if (W.Plat) Plat.levelEnd(true, { stars: stars });
     var note = '';
     if (mode === 'level') {
       var prev = save.best[levelIdx] || 0;
@@ -412,7 +413,7 @@
 
   function finishFail() {
     phase = 'fail';
-    if (W.Plat) Plat.stop();
+    if (W.Plat) { Plat.stop(); Plat.levelEnd(false); }
     clearPointers();
     sfx('play', 'fail');
     syncRevive();
@@ -429,7 +430,7 @@
       tip.x = TIP_START.x; tip.y = TIP_START.y; tip.down = false;
       phase = 'play'; lastNow = 0;
       show(null); updateHUD(true);
-      Plat.play();
+      Plat.levelRevive(); Plat.play();
     });
   }
   function goNext() {
