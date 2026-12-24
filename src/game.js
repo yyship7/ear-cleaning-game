@@ -323,6 +323,7 @@
     show(null);
     sfx('play', 'start');
     lastNow = 0;
+    if (W.Plat) Plat.play();
   }
 
   function startLevel(i) {
@@ -349,6 +350,7 @@
   function pause() {
     if (phase !== 'play') return;
     phase = 'paused';
+    if (W.Plat) Plat.stop();
     clearPointers();
     syncSettingsUI();
     show('scr-pause');
@@ -358,9 +360,11 @@
     phase = 'play';
     lastNow = 0;
     show(null);
+    if (W.Plat) Plat.play();
   }
   function toMenu(screen) {
     phase = 'menu'; mode = 'menu';
+    if (W.Plat) Plat.stop();
     clearPointers();
     sfx('stopAmbient');
     if (screen === 'scr-select') buildSelect();
@@ -388,6 +392,7 @@
   function finishWin() {
     afterSnap = safeSnapshot();
     phase = 'result';
+    if (W.Plat) Plat.stop();
     clearPointers();
     var st = world.stats || {};
     var sheets = typeof st.wholeSheets === 'number' ? st.wholeSheets : counts.whole;
@@ -407,9 +412,30 @@
 
   function finishFail() {
     phase = 'fail';
+    if (W.Plat) Plat.stop();
     clearPointers();
     sfx('play', 'fail');
+    syncRevive();
     show('scr-fail');
+  }
+  // 平台版：看完广告接着挖，进度保留，每局一次。网站版没有 Plat，按钮一直不出现
+  function syncRevive() { if (el.revive) el.revive.hidden = !(W.Plat && Plat.canReward && !levelFlags.revived); }
+  function revive() {
+    if (phase !== 'fail' || !W.Plat || levelFlags.revived) return;
+    Plat.reward('revive', function () {
+      if (phase !== 'fail') return;
+      levelFlags.revived = true;
+      world.pain = 0; painFullT = 0;
+      tip.x = TIP_START.x; tip.y = TIP_START.y; tip.down = false;
+      phase = 'play'; lastNow = 0;
+      show(null); updateHUD(true);
+      Plat.play();
+    });
+  }
+  function goNext() {
+    if (mode === 'endless') startEndless(endlessRound + 1, true);
+    else if (levelIdx < LEVELS.length - 1) startLevel(levelIdx + 1);
+    else startEndless(1);
   }
 
   // ---------------------------------------------------------------------------
@@ -725,10 +751,9 @@
       case 'restart': restart(); break;
       case 'retry': restart(); break;
       case 'next':
-        if (mode === 'endless') startEndless(endlessRound + 1, true);
-        else if (levelIdx < LEVELS.length - 1) startLevel(levelIdx + 1);
-        else startEndless(1);
+        if (W.Plat) Plat.next(goNext); else goNext();
         break;
+      case 'revive': revive(); break;
       case 'toggle-sound': setMuted(!save.muted); sfx('play', 'click'); break;
     }
   }
@@ -777,6 +802,8 @@
     el.name = $('hud-name'); el.time = $('hud-time');
     el.cleanFill = $('hud-clean-fill'); el.cleanTxt = $('hud-clean-txt');
     el.painFill = $('hud-pain-fill'); el.mPain = $('m-pain');
+    el.revive = $('f-revive');
+    if (W.Plat) Plat.onChange(syncRevive);
     el.mute = $('btn-mute'); el.pause = $('btn-pause');
     el.selGrid = $('sel-grid'); el.selTotal = $('sel-total'); el.selEndless = $('sel-endless');
     el.pSound = $('p-sound'); el.pSens = $('p-sens'); el.pSensVal = $('p-sens-val');

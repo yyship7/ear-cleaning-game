@@ -1,0 +1,4195 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Earwax Scoop</title>
+<meta name="description" content="A calm earwax cleaning game seen through an ear camera. Slide the scoop under the edge, peel slowly, and pull the wax out in one whole piece.">
+<meta name="theme-color" content="#120d0b">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="format-detection" content="telephone=no">
+<style>
+  :root, :root[data-theme="light"], :root[data-theme="dark"] {
+    color-scheme: dark;
+    --bg: #120d0b;
+    --bg2: #1b1411;
+    --panel: rgba(30, 22, 18, 0.92);
+    --line: rgba(243, 235, 226, 0.09);
+    --text: #f3ebe2;
+    --muted: #a8998c;
+    --dim: #6f6259;
+    --accent: #e6b363;
+    --accent-ink: #2a1c0c;
+    --pain: #e0645a;
+    --clean: #d9b77a;
+    --r: 14px;
+    --font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0; height: 100%; overflow: hidden; background: var(--bg); color: var(--text);
+    font-family: var(--font); -webkit-font-smoothing: antialiased;
+    overscroll-behavior: none; touch-action: none;
+    -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+  }
+  body { position: fixed; inset: 0; }
+  button, input { font-family: inherit; }
+  button {
+    min-height: 44px; min-width: 44px; border: 0; border-radius: 12px; cursor: pointer;
+    color: var(--text); background: rgba(243, 235, 226, 0.07); font-size: 16px; letter-spacing: 0.04em;
+    transition: background .15s, transform .1s;
+  }
+  button:active { transform: scale(0.97); }
+  button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .btn-primary { background: var(--accent); color: var(--accent-ink); font-weight: 600; }
+  .btn-primary:hover { background: #efc17a; }
+  [hidden] { display: none !important; }
+  .btn-ghost:hover { background: rgba(243, 235, 226, 0.12); }
+  .btn-wide { width: 100%; padding: 0 20px; height: 52px; font-size: 17px; }
+
+  #stage {
+    position: fixed; inset: 0; height: 100vh; height: 100dvh;
+    display: flex; flex-direction: column;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+    background: radial-gradient(120% 70% at 50% 45%, #1d1512 0%, var(--bg) 70%);
+    touch-action: none;
+  }
+  #hud, #hint { width: 100%; max-width: 760px; margin-inline: auto; }
+  #hud { flex: 0 0 auto; padding: 8px 12px 6px; display: flex; flex-direction: column; gap: 6px; }
+  .hud-row { display: flex; align-items: center; gap: 10px; }
+  #hud-name { flex: 1 1 auto; min-width: 0; font-size: 16px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #hud-time { font-variant-numeric: tabular-nums; color: var(--muted); font-size: 15px; min-width: 44px; text-align: right; }
+  .icon-btn { width: 44px; height: 44px; padding: 0; display: grid; place-items: center; background: rgba(243, 235, 226, 0.06); }
+  .icon-btn svg { width: 22px; height: 22px; stroke: var(--text); fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .icon-btn .ic-off { display: none; }
+  .icon-btn[aria-pressed="true"] .ic-on { display: none; }
+  .icon-btn[aria-pressed="true"] .ic-off { display: block; }
+  .meter { display: flex; align-items: center; gap: 8px; flex: 1 1 0; min-width: 0; font-size: 12px; color: var(--muted); }
+  .meter .lbl { white-space: nowrap; }
+  .bar { position: relative; flex: 1 1 auto; height: 6px; border-radius: 3px; background: rgba(243, 235, 226, 0.08); overflow: hidden; }
+  .bar > i { position: absolute; left: 0; top: 0; bottom: 0; width: 0%; border-radius: 3px; }
+  #hud-clean-fill { background: linear-gradient(90deg, #b88f52, var(--clean)); }
+  #hud-pain-fill { background: linear-gradient(90deg, #b8463f, var(--pain)); transition: width .08s linear; }
+  #hud-clean-txt { min-width: 38px; text-align: right; color: var(--text); font-variant-numeric: tabular-nums; font-size: 13px; }
+  .meter.hot .lbl { color: var(--pain); }
+  .meter.hot .bar { box-shadow: 0 0 0 1px rgba(224, 100, 90, 0.5); }
+
+  #view { flex: 1 1 auto; min-height: 0; display: flex; align-items: center; justify-content: center; padding: 0 4px; }
+  #cv { display: block; width: 300px; height: 300px; background: #000; touch-action: none; }
+  #hint {
+    flex: 0 0 auto; min-height: 52px; padding: 8px 18px 12px; display: flex; align-items: center; justify-content: center;
+    text-align: center; font-size: 15px; color: var(--muted); line-height: 1.4;
+  }
+  #hint span { transition: opacity .25s; }
+  #hint.tip span { color: var(--text); }
+  #hint.warn span { color: #f0a49c; }
+
+  .screen {
+    position: fixed; inset: 0; z-index: 10; display: none; flex-direction: column; align-items: center; justify-content: center;
+    padding: calc(env(safe-area-inset-top) + 20px) calc(env(safe-area-inset-right) + 20px) calc(env(safe-area-inset-bottom) + 20px) calc(env(safe-area-inset-left) + 20px);
+    background: var(--bg); overflow-y: auto; touch-action: pan-y;
+  }
+  .screen.on { display: flex; }
+  .screen.overlay { background: rgba(10, 7, 6, 0.82); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+  .card { width: min(100%, 380px); display: flex; flex-direction: column; gap: 12px; }
+  h1, h2 { margin: 0; font-weight: 600; letter-spacing: 0.06em; }
+  .sub { color: var(--muted); font-size: 14px; margin: 0; line-height: 1.6; }
+
+  #scr-start { background: radial-gradient(90% 60% at 50% 38%, #24191500 0%, var(--bg) 100%), var(--bg); }
+  .lens {
+    width: min(58vw, 34vh, 260px); aspect-ratio: 1; border-radius: 50%; margin: 0 auto 26px;
+    background:
+      radial-gradient(circle at 50% 50%, #5d4a45 0 9%, transparent 10%),
+      radial-gradient(circle at 46% 62%, rgba(255, 214, 160, 0.45) 0 14%, transparent 42%),
+      radial-gradient(circle at 50% 50%, #3a2420 0 18%, #8c5a4c 40%, #c98c74 62%, #6b3e33 80%, #120b09 96%);
+    box-shadow: 0 0 0 6px #050302, 0 0 0 7px rgba(243, 235, 226, 0.06), 0 30px 80px rgba(0, 0, 0, 0.6) inset;
+    position: relative; overflow: hidden;
+  }
+  .lens::after {
+    content: ""; position: absolute; left: 47%; top: 58%; width: 9%; height: 6%; border-radius: 50%;
+    background: radial-gradient(circle at 40% 35%, #f4efe9, #9a948e 70%);
+    box-shadow: 0 0 0 0 transparent; transform: rotate(-10deg);
+  }
+  .lens::before {
+    content: ""; position: absolute; left: 49.5%; top: 63%; width: 3%; height: 45%; background: linear-gradient(90deg, #6b6762, #d8d2cb, #75706a);
+    border-radius: 2px;
+  }
+  .title { font-size: 40px; text-align: center; letter-spacing: 0.02em; }
+  .tagline { text-align: center; color: var(--muted); font-size: 14px; letter-spacing: 0.08em; margin: 6px 0 30px; }
+
+  .topbar { width: min(100%, 420px); display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
+  .topbar h2 { flex: 1; font-size: 20px; }
+  #scr-select { justify-content: flex-start; }
+  #sel-grid { width: min(100%, 420px); display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .lvl {
+    aspect-ratio: 1 / 1.05; padding: 10px 6px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+    background: var(--bg2); border: 1px solid var(--line); border-radius: var(--r);
+  }
+  .lvl .n { font-size: 26px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .lvl .nm { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+  .lvl .st { font-size: 13px; letter-spacing: 2px; color: var(--dim); }
+  .lvl .st b { color: var(--accent); font-weight: 400; }
+  .lvl.done { border-color: rgba(230, 179, 99, 0.25); }
+  #sel-endless { width: min(100%, 420px); margin-top: 14px; }
+
+  .row { display: flex; gap: 10px; }
+  .row > * { flex: 1; }
+  .set-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; padding: 0 4px; border-top: 1px solid var(--line); }
+  .set-row label { color: var(--muted); font-size: 15px; }
+  .set-row input[type=range] { flex: 1; max-width: 180px; }
+  #p-sens-val { min-width: 42px; text-align: right; font-variant-numeric: tabular-nums; font-size: 14px; }
+  input[type=range] { accent-color: var(--accent); height: 44px; touch-action: pan-x; }
+
+  #scr-result .card { gap: 14px; align-items: stretch; }
+  #r-title { text-align: center; font-size: 22px; }
+  #r-stars { display: flex; justify-content: center; gap: 10px; height: 52px; }
+  .star { width: 46px; height: 46px; }
+  .star path { fill: rgba(243, 235, 226, 0.1); }
+  .star.on path { fill: var(--accent); }
+  .star.on { animation: starPop .5s cubic-bezier(.2, 1.6, .4, 1) both; }
+  @keyframes starPop { 0% { transform: scale(0.2) rotate(-25deg); opacity: 0; } 100% { transform: none; opacity: 1; } }
+  .cmp {
+    position: relative; width: min(100%, 44vh, 360px); aspect-ratio: 1; margin: 0 auto; border-radius: 50%; overflow: hidden;
+    background: #000; touch-action: none; cursor: ew-resize;
+  }
+  #cmp-after-wrap, #cmp-before { position: absolute; inset: 0; }
+  .cmp canvas, .cmp .ph { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  .cmp .ph { background: radial-gradient(circle, #6b443a, #1a0f0c 75%); }
+  #cmp-before { clip-path: inset(0 50% 0 0); }
+  #cmp-div { position: absolute; top: 0; bottom: 0; left: 50%; width: 2px; margin-left: -1px; background: rgba(243, 235, 226, 0.85); pointer-events: none; }
+  #cmp-div::after {
+    content: "⟷"; position: absolute; top: 50%; left: 50%; width: 34px; height: 34px; margin: -17px 0 0 -17px; border-radius: 50%;
+    background: rgba(243, 235, 226, 0.92); color: #2a1c0c; font-size: 16px; display: grid; place-items: center;
+  }
+  .cmp-lbl { position: absolute; top: 14%; font-size: 12px; padding: 3px 8px; border-radius: 8px; background: rgba(0, 0, 0, 0.55); color: var(--text); pointer-events: none; }
+  .cmp-lbl.l { left: 14%; } .cmp-lbl.r { right: 14%; }
+  #cmp-range { width: min(100%, 360px); margin: -6px auto 0; display: block; }
+  #r-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; text-align: center; }
+  #r-stats div { background: var(--bg2); border-radius: 10px; padding: 8px 2px; }
+  #r-stats b { display: block; font-size: 17px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  #r-stats span { font-size: 11px; color: var(--muted); }
+  .best-note { text-align: center; font-size: 13px; color: var(--accent); min-height: 18px; margin: -6px 0 0; }
+
+  #scr-fail h2 { text-align: center; font-size: 30px; color: #f0a49c; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .star.on { animation: none; }
+    button { transition: none; }
+  }
+  @media (max-height: 640px) {
+    .title { font-size: 36px; }
+    #r-stats b { font-size: 15px; }
+    .cmp { width: min(100%, 38vh, 320px); }
+  }
+</style>
+</head>
+<body>
+<div id="stage">
+  <header id="hud">
+    <div class="hud-row">
+      <div id="hud-name">Level 1</div>
+      <div id="hud-time">0:00</div>
+      <button id="btn-mute" class="icon-btn" type="button" aria-label="Mute" aria-pressed="false">
+        <svg class="ic-on" viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/></svg>
+        <svg class="ic-off" viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M16 9.5l5 5M21 9.5l-5 5"/></svg>
+      </button>
+      <button id="btn-pause" class="icon-btn" type="button" aria-label="Pause">
+        <svg viewBox="0 0 24 24"><path d="M9 6v12M15 6v12"/></svg>
+      </button>
+    </div>
+    <div class="hud-row">
+      <div class="meter" id="m-clean"><span class="lbl">Clean</span><div class="bar"><i id="hud-clean-fill"></i></div><span id="hud-clean-txt">0%</span></div>
+      <div class="meter" id="m-pain"><span class="lbl">Pain</span><div class="bar"><i id="hud-pain-fill"></i></div></div>
+    </div>
+  </header>
+  <main id="view"><canvas id="cv" aria-label="View through the ear camera"></canvas></main>
+  <footer id="hint" aria-live="polite"><span id="hint-txt"></span></footer>
+</div>
+
+<section class="screen on" id="scr-start">
+  <div class="card">
+    <div class="lens" aria-hidden="true"></div>
+    <h1 class="title">Earwax Scoop</h1>
+    <p class="tagline">Go slow. Peel it whole. So satisfying.</p>
+    <button class="btn-primary btn-wide" type="button" data-act="start">Start</button>
+    <button class="btn-ghost btn-wide" type="button" data-act="select">Levels</button>
+    <button class="btn-ghost btn-wide" type="button" data-act="endless">Endless mode</button>
+  </div>
+</section>
+
+<section class="screen" id="scr-select">
+  <div class="topbar">
+    <button class="icon-btn" type="button" data-act="home" aria-label="Back"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <h2>Levels</h2>
+    <span class="sub" id="sel-total"></span>
+  </div>
+  <div id="sel-grid"></div>
+  <button id="sel-endless" class="btn-ghost btn-wide" type="button" data-act="endless">Endless mode</button>
+</section>
+
+<section class="screen overlay" id="scr-pause">
+  <div class="card">
+    <h2 style="text-align:center;margin-bottom:6px">Paused</h2>
+    <button class="btn-primary btn-wide" type="button" data-act="resume">Resume</button>
+    <button class="btn-ghost btn-wide" type="button" data-act="restart">Restart</button>
+    <button class="btn-ghost btn-wide" type="button" data-act="select">Levels</button>
+    <div class="set-row">
+      <label for="p-sound">Sound</label>
+      <button id="p-sound" class="btn-ghost" type="button" data-act="toggle-sound" style="padding:0 18px">On</button>
+    </div>
+    <div class="set-row">
+      <label for="p-sens">Sensitivity</label>
+      <input id="p-sens" type="range" min="0.5" max="2" step="0.1" value="1">
+      <span id="p-sens-val">1.0×</span>
+    </div>
+  </div>
+</section>
+
+<section class="screen" id="scr-result">
+  <div class="card">
+    <h2 id="r-title">All clean</h2>
+    <div id="r-stars" aria-label="Stars"></div>
+    <p class="best-note" id="r-best"></p>
+    <div class="cmp" id="cmp">
+      <div class="ph"></div>
+      <div id="cmp-after-wrap"></div>
+      <div id="cmp-before"></div>
+      <div id="cmp-div"></div>
+      <span class="cmp-lbl l">Before</span>
+      <span class="cmp-lbl r">After</span>
+    </div>
+    <input id="cmp-range" type="range" min="0" max="100" value="50" aria-label="Before and after slider">
+    <div id="r-stats"></div>
+    <button class="btn-primary btn-wide" type="button" data-act="next" id="r-next">Next level</button>
+    <div class="row">
+      <button class="btn-ghost" type="button" data-act="retry">Again</button>
+      <button class="btn-ghost" type="button" data-act="select">Levels</button>
+    </div>
+  </div>
+</section>
+
+<section class="screen overlay" id="scr-fail">
+  <div class="card">
+    <h2>Too much pain</h2>
+    <p class="sub" style="text-align:center;margin-bottom:8px">Go lighter and slower. Keep off bare skin and the eardrum in the middle.</p>
+    <button class="btn-primary btn-wide" type="button" data-act="retry">Try again</button>
+    <button class="btn-ghost btn-wide" type="button" data-act="revive" id="f-revive" hidden>🎬 Watch an ad to keep going</button>
+    <button class="btn-ghost btn-wide" type="button" data-act="select">Levels</button>
+  </div>
+</section>
+
+<script>
+
+var WaxPhysics = (function () {
+  'use strict';
+
+  var CONST = { C: 500, VIEW_R: 480, DRUM_R: 120, DRUM_EDGE: 150, EXIT_R: 470, TIP_R: 14 };
+  var C = CONST.C;
+  var CELL = 4;
+  var TIP_MAX_R = 490;
+
+  var TUNE = {
+    substep: 1 / 120,    
+    maxDt: 1 / 30,       
+    pryRate: 2.2,        
+    pryMinSpeed: 8,      
+    flapPry: 0.3,        
+    peelGain: 9,         
+    peelThresh: 6,        
+    stressFalloff: 70,   
+    lateralFalloff: 0.4, 
+    flapFollow: 18,      
+    straighten: 1.2,     
+    stressFloor: 0.5,    
+    slack: 1.0,          
+    sidePull: 0.3,       
+    gripSlack: 20,       
+    frontFloor: 0.3,     
+    nearLift: 0.12,      
+    tearMul: 1.0,        
+    snapFraction: 0.05,  
+    minRemnant: 6,       
+    crackRate: 0.008,    
+    crackAdhDrop: 0.88,  
+    crackRadius: 2.2,    
+    chunkCrack: 0.5,     
+    chunkMax: 180,       
+    flakeScrape: 0.0085, 
+    gentleSpeed: 250,    
+    painRate: 0.75,      
+    painHoldMul: 2.0,    
+    drumEdgeRate: 2.2,   
+    drumRate: 3.0,       
+    painDecay: 0.35,     
+    redRate: 0.9,        
+    redFade: 0.012,      
+    painEventInterval: 0.125,
+    carrySpring: 900,    
+    carryDamp: 34,
+    swing: 0.035,        
+    wobble: 0.04,
+    restickLift: 0.6,    
+    restickAdh: 0.5,     
+    dropAdh: 0.3,        
+    fallTime: 0.3        
+  };
+
+  var TYPES = {
+    sheet: { adh: 1.0, vmax: 330, stiff: 1.0, tear: 115, geoTear: 100, stretch: 1.12, phiMin: 0.45, crumple: 0.3,  thick: 0.45, jag: 0.16, lumpy: 0.16, minFrag: 5,  crack: 0,   scrapeLift: 0,    elong: [1.15, 1.7], curl: 0.55 },
+    soft:  { adh: 1.5, vmax: 240, stiff: 0.5, tear: 110, geoTear: 90, stretch: 1.6,  phiMin: 0.3,  crumple: 0.4,  thick: 0.9,  jag: 0.06, lumpy: 0.2,  minFrag: 5,  crack: 0,   scrapeLift: 0,    elong: [1.0, 1.5],  curl: 0.25 },
+    dry:   { adh: 0.9, vmax: 280, stiff: 1.0, tear: 55, geoTear: 48, stretch: 1.05, phiMin: 0.4,  crumple: 0.15, thick: 0.6,  jag: 0.2,  lumpy: 0.22, minFrag: 6,  crack: 0.45, scrapeLift: 0.25, elong: [0.9, 1.4],  curl: 0.3 },
+    flaky: { adh: 0.35, vmax: 160, stiff: 0.5, tear: 4.5, geoTear: 5,  stretch: 1.03, phiMin: 0.45, crumple: 0.15, thick: 0.3,  jag: 0.26, lumpy: 0.25, minFrag: 40, noTearStat: 1, crack: 0,   scrapeLift: 1.0,  elong: [0.9, 1.5],  curl: 0.35 },
+    crust: { adh: 7.0, vmax: 140, stiff: 0.5, tear: 22, geoTear: 10, stretch: 1.02, phiMin: 0.5,  crumple: 0.08, chunk: 1,  thick: 1.0,  jag: 0.12, lumpy: 0.18, minFrag: 6,  crack: 1.0, scrapeLift: 0,    elong: [0.9, 1.3],  curl: 0.1 }
+  };
+
+  function mulberry32(a) {
+    a = a >>> 0;
+    return function () {
+      a = (a + 0x6D2B79F5) | 0;
+      var t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  function hash2(ix, iy, s) {
+    var h = (Math.imul(ix, 374761393) + Math.imul(iy, 668265263) + Math.imul(s, 982451653)) | 0;
+    h = Math.imul(h ^ (h >>> 13), 1274126177);
+    h ^= h >>> 16;
+    return (h >>> 0) / 4294967296;
+  }
+  function vnoise(x, y, s) {  
+    var ix = Math.floor(x), iy = Math.floor(y), fx = x - ix, fy = y - iy;
+    fx = fx * fx * (3 - 2 * fx); fy = fy * fy * (3 - 2 * fy);
+    var a = hash2(ix, iy, s), b = hash2(ix + 1, iy, s), c = hash2(ix, iy + 1, s), d = hash2(ix + 1, iy + 1, s);
+    return a + (b - a) * fx + (c - a) * fy + (a - b - c + d) * fx * fy;
+  }
+  function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
+  function smoothstep(a, b, x) { var t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }
+
+  var _globalId = 1;
+  var MAX_TWIST = 1.15;   
+  function twist(nx, ny, ux, uy, out) {
+    var a = Math.atan2(nx * uy - ny * ux, nx * ux + ny * uy);
+    if (a > MAX_TWIST) a = MAX_TWIST; else if (a < -MAX_TWIST) a = -MAX_TWIST;
+    out[0] = Math.cos(a); out[1] = Math.sin(a);
+    return out;
+  }
+  var _tw = [1, 0];
+
+  function allocPiece(type, gw, gh) {
+    var n = gw * gh;
+    return {
+      id: 0, type: type, state: 'wall',
+      gw: gw, gh: gh, cell: CELL,
+      ox: 0, oy: 0, angle: 0, px: 0, py: 0,
+      mask: new Uint8Array(n), thick: new Float32Array(n), tone: new Float32Array(n),
+      adh: new Float32Array(n), lift: new Float32Array(n), hooked: new Uint8Array(n),
+      crack: new Float32Array(n), dx: new Float32Array(n), dy: new Float32Array(n),
+      version: 1, shapeVersion: 1, initialCells: 0, cells: 0,
+      _P: TYPES[type], _adh0: new Float32Array(n),
+      _stuck: 0, _intact: true, _whole: false,
+      _flap: false, _S: 0, _gx: 0, _gy: 0, _gn: 0, _hcx: 0, _hcy: 0, _nHooked: 0,
+      _front: null, _fd: null, _fw: null, _isFront: null, _sd: null, _q: null,
+      _nFront: 0, _frontDirty: true, _dfDirty: true, _dfValid: false,
+      _Hx: 0, _Hy: 0, _Lg: 4, _nx: 0, _ny: 0, _ux: 0, _uy: 0, _geoEx: 0, _tx: null, _ty: null,
+      _relax: false, _dirty: false, _moved: false,
+      _ox0: 0, _oy0: 0, _ax: 0, _ay: 0, _cpx: 0, _cpy: 0, _cvx: 0, _cvy: 0,
+      _hx: 0, _hy: 0, _av: 0, _phase: 0, _fallT: 0, _settled: false
+    };
+  }
+  function ensureBuffers(p) {
+    var n = p.gw * p.gh;
+    if (!p._front || p._front.length < n) {
+      p._front = new Int32Array(n); p._fd = new Float32Array(n); p._fw = new Float32Array(n);
+      p._isFront = new Uint8Array(n); p._sd = new Float32Array(n); p._q = new Int32Array(n);
+    }
+  }
+
+  var _scrA = new Int32Array(4096), _scrB = new Int32Array(4096);  
+  function scratchA(n) { if (_scrA.length < n) _scrA = new Int32Array(n); return _scrA; }
+  function scratchB(n) { if (_scrB.length < n) _scrB = new Int32Array(n); return _scrB; }
+
+  function labelComponents(p, lab) {
+    var gw = p.gw, gh = p.gh, n = gw * gh, m = p.mask;
+    var q = scratchB(n), sizes = [0], cur = 0;
+    for (var k = 0; k < n; k++) lab[k] = 0;
+    for (k = 0; k < n; k++) {
+      if (!m[k] || lab[k]) continue;
+      cur++; var head = 0, tail = 0, cnt = 0;
+      q[tail++] = k; lab[k] = cur;
+      while (head < tail) {
+        var c = q[head++]; cnt++;
+        var i = c % gw, j = (c - i) / gw;
+        if (i > 0 && m[c - 1] && !lab[c - 1]) { lab[c - 1] = cur; q[tail++] = c - 1; }
+        if (i < gw - 1 && m[c + 1] && !lab[c + 1]) { lab[c + 1] = cur; q[tail++] = c + 1; }
+        if (j > 0 && m[c - gw] && !lab[c - gw]) { lab[c - gw] = cur; q[tail++] = c - gw; }
+        if (j < gh - 1 && m[c + gw] && !lab[c + gw]) { lab[c + gw] = cur; q[tail++] = c + gw; }
+      }
+      sizes.push(cnt);
+    }
+    return sizes;
+  }
+
+  function edgeDistance(p) {
+    var gw = p.gw, gh = p.gh, n = gw * gh, m = p.mask;
+    var ed = new Uint8Array(n), q = new Int32Array(n), head = 0, tail = 0;
+    for (var k = 0; k < n; k++) {
+      ed[k] = 255;
+      if (!m[k]) continue;
+      var i = k % gw, j = (k - i) / gw;
+      if (i === 0 || j === 0 || i === gw - 1 || j === gh - 1 || !m[k - 1] || !m[k + 1] || !m[k - gw] || !m[k + gw]) {
+        ed[k] = 0; q[tail++] = k;
+      }
+    }
+    while (head < tail) {
+      var c = q[head++], d = ed[c] + 1, ci = c % gw;
+      if (ci > 0 && m[c - 1] && ed[c - 1] > d) { ed[c - 1] = d; q[tail++] = c - 1; }
+      if (ci < gw - 1 && m[c + 1] && ed[c + 1] > d) { ed[c + 1] = d; q[tail++] = c + 1; }
+      if (c - gw >= 0 && m[c - gw] && ed[c - gw] > d) { ed[c - gw] = d; q[tail++] = c - gw; }
+      if (c + gw < n && m[c + gw] && ed[c + gw] > d) { ed[c + gw] = d; q[tail++] = c + gw; }
+    }
+    return ed;
+  }
+
+  function recount(p) {
+    var n = p.gw * p.gh, gw = p.gw, c = 0, s = 0, sx = 0, sy = 0;
+    for (var k = 0; k < n; k++) if (p.mask[k]) {
+      c++; if (!p.hooked[k]) s++;
+      var i = k % gw; sx += i; sy += (k - i) / gw;
+    }
+    p.cells = c; p._stuck = s;
+    if (c && p.state === 'wall') { p.px = p.ox + (sx / c + 0.5) * p.cell; p.py = p.oy + (sy / c + 0.5) * p.cell; }
+  }
+
+  function makePiece(type, cx, cy, size, seed, opts) {
+    opts = opts || {};
+    if (!TYPES[type]) type = 'dry';
+    var P = TYPES[type];
+    var rng = mulberry32(((seed >>> 0) ^ 0x9e3779b9) >>> 0);
+    var ns = (rng() * 1e9) | 0;
+    var rr = Math.hypot(cx - C, cy - C);
+    var radial = rr > 1 ? Math.atan2(cy - C, cx - C) : 0;
+    var elong = opts.elong != null ? +opts.elong : P.elong[0] + rng() * (P.elong[1] - P.elong[0]);
+    elong = clamp(elong, 0.4, 4);
+    var axis = opts.angle != null ? +opts.angle : radial + (rng() - 0.5) * 0.6;  
+    var curl = opts.curl != null ? +opts.curl : P.curl * (0.6 + 0.8 * rng());
+    var curlDir = opts.curlDir != null ? +opts.curlDir : rng() * Math.PI * 2;
+    size = Math.max(12, +size || 80);
+    var a = size * 0.5 * Math.sqrt(elong), b = size * 0.5 / Math.sqrt(elong);
+    var ext = Math.max(a, b) * 1.45 + 2 * CELL;
+    var gw = Math.ceil(2 * ext / CELL), gh = gw, n = gw * gh;
+    var p = allocPiece(type, gw, gh);
+    p.id = opts.id != null ? opts.id : _globalId++;
+    p.ox = cx - gw * CELL * 0.5; p.oy = cy - gh * CELL * 0.5; p.px = cx; p.py = cy;
+
+    var H = 5, hk = [], ha = [], hp = [];
+    for (var h = 0; h < H; h++) {
+      hk.push(h + 2); ha.push(P.lumpy * (0.4 + 0.9 * rng()) / Math.pow(h + 2, 0.75)); hp.push(rng() * 6.2832);
+    }
+    var ca = Math.cos(axis), sa = Math.sin(axis);
+    var qv = new Float32Array(n);
+    var i, j, k, wx, wy;
+    for (j = 0; j < gh; j++) for (i = 0; i < gw; i++) {
+      k = j * gw + i;
+      wx = p.ox + (i + 0.5) * CELL; wy = p.oy + (j + 0.5) * CELL;
+      var r = Math.hypot(wx - C, wy - C);
+      if (r < CONST.DRUM_EDGE + 3 || r > CONST.VIEW_R - 4) continue;  
+      var lx = wx - cx, ly = wy - cy;
+      var u = lx * ca + ly * sa, v = -lx * sa + ly * ca;
+      var nu = u / a, nv = v / b, d = Math.sqrt(nu * nu + nv * nv), th = Math.atan2(nv, nu);
+      var bound = 1;
+      for (h = 0; h < H; h++) bound += ha[h] * Math.sin(hk[h] * th + hp[h]);
+      bound += 0.3 * (vnoise(wx / 26, wy / 26, ns) - 0.5);
+      bound += P.jag * (vnoise(wx / 7, wy / 7, ns + 7) - 0.5) * 2;   
+      if (d < bound) { p.mask[k] = 1; qv[k] = d / bound; }
+    }
+    var lab = scratchA(n), sizes = labelComponents(p, lab), best = 0;
+    for (h = 1; h < sizes.length; h++) if (!best || sizes[h] > sizes[best]) best = h;
+    for (k = 0; k < n; k++) if (p.mask[k] && lab[k] !== best) p.mask[k] = 0;
+
+    var ed = edgeDistance(p);
+    for (j = 0; j < gh; j++) for (i = 0; i < gw; i++) {
+      k = j * gw + i;
+      if (!p.mask[k]) continue;
+      wx = p.ox + (i + 0.5) * CELL; wy = p.oy + (j + 0.5) * CELL;
+      var q = Math.min(qv[k], 1);
+      var th2 = P.thick * (0.3 + 0.7 * Math.pow(1 - q, 0.55)) * (0.78 + 0.44 * vnoise(wx / 14, wy / 14, ns + 3));
+      if (type === 'crust') th2 *= 0.85 + 0.15 * Math.floor(vnoise(wx / 20, wy / 20, ns + 5) * 3) / 2;
+      if (type === 'flaky') th2 *= 0.6 + 0.8 * vnoise(wx / 5, wy / 5, ns + 9);
+      p.thick[k] = clamp(th2, 0.02, 1);
+      p.tone[k] = clamp(0.65 * vnoise(wx / 20, wy / 20, ns + 13) + 0.35 * vnoise(wx / 6, wy / 6, ns + 17), 0, 1);
+      var edF = 0.45 + 0.55 * smoothstep(0, 3, ed[k]);             
+      var ad = P.adh * (0.65 + 0.7 * vnoise(wx / 12, wy / 12, ns + 11)) * edF;
+      if (curl > 0 && ed[k] <= 2) {
+        var phi = Math.atan2(wy - cy, wx - cx), cc = Math.cos(phi - curlDir);
+        if (cc > 0.35) {
+          var l = curl * smoothstep(0.35, 0.9, cc) * (1 - ed[k] / 3) * (0.75 + 0.25 * vnoise(wx / 9, wy / 9, ns + 21));
+          p.lift[k] = Math.min(0.92, l);
+          ad *= 1 - 0.5 * Math.min(1, l);
+        }
+      }
+      p._adh0[k] = ad; p.adh[k] = ad;
+    }
+    recount(p);
+    p.initialCells = p.cells;
+    return p;
+  }
+
+  function randomLevel(seed, difficulty) {
+    var rng = mulberry32(((seed >>> 0) * 2654435761 + 12345) >>> 0);
+    var d = clamp(+difficulty || 0, 0, 1);
+    var n = clamp(Math.round(3 + rng() * 2 + d * 3), 3, 8);
+    var W = { sheet: 1.4 - 1.0 * d, flaky: 1.0 - 0.4 * d, dry: 1.0, soft: 0.3 + 1.2 * d, crust: 0.1 + 1.4 * d };
+    var SZ = { sheet: [110, 165], soft: [70, 120], dry: [60, 105], flaky: [60, 115], crust: [65, 115] };
+    var names = ['sheet', 'flaky', 'dry', 'soft', 'crust'], tot = 0, t;
+    for (t = 0; t < names.length; t++) tot += W[names[t]];
+    var out = [], placed = [];
+    for (var pi = 0; pi < n; pi++) {
+      var x = rng() * tot, type = names[0];
+      for (t = 0; t < names.length; t++) { x -= W[names[t]]; if (x <= 0) { type = names[t]; break; } }
+      var size = (SZ[type][0] + rng() * (SZ[type][1] - SZ[type][0])) * (1 - 0.15 * d);
+      var el = (type === 'sheet' || type === 'soft') ? 1.1 + rng() * 0.7 : 0.9 + rng() * 0.5;
+      var curl = (0.15 + 0.6 * rng()) * (1 - 0.75 * d);
+      if (type === 'sheet') curl = Math.max(curl, 0.3 + 0.3 * (1 - d));
+      if (type === 'crust') curl *= 0.3;
+      var ok = false;
+      for (var tries = 0; tries < 120 && !ok; tries++) {
+        if (tries && tries % 30 === 0) size *= 0.88;
+        var rad = size * 0.5 * Math.sqrt(el) * 1.12;
+        var rmin = CONST.DRUM_EDGE + rad * 0.8 + 15, rmax = CONST.VIEW_R - rad * 0.8 - 12;
+        if (rmax < rmin) continue;
+        var r = rmin + rng() * (rmax - rmin), th = rng() * Math.PI * 2;
+        var px = C + r * Math.cos(th), py = C + r * Math.sin(th);
+        ok = true;
+        for (var q = 0; q < placed.length; q++) {
+          var o = placed[q];
+          if (Math.hypot(px - o.x, py - o.y) < rad + o.rad + 6) { ok = false; break; }
+        }
+        if (ok) {
+          placed.push({ x: px, y: py, rad: rad });
+          var ang = th + (rng() < 0.5 ? 0 : Math.PI / 2) + (rng() - 0.5) * 0.4;
+          out.push({ type: type, x: Math.round(px), y: Math.round(py), size: Math.round(size),
+            elong: Math.round(el * 100) / 100, angle: Math.round(ang * 1000) / 1000, curl: Math.round(curl * 100) / 100 });
+        }
+      }
+    }
+    return { pieces: out, hairs: Math.round(30 + rng() * 40), seed: seed, difficulty: d };
+  }
+
+  function createWorld(levelDef, seed) {
+    seed = (seed >>> 0) || 1;
+    levelDef = levelDef || randomLevel(seed, 0.3);
+    var world = {
+      pieces: [], skinRed: new Float32Array(64 * 64), pain: 0, painTotal: 0,
+      tip: { x: 500, y: 760, down: false, vx: 0, vy: 0 },
+      carryId: null, flapId: null, events: [],
+      stats: { removedCells: 0, wholeSheets: 0, tears: 0, totalCells: 0, debrisCells: 0 },
+      time: 0, seed: seed, strain: 0,
+      _nextId: 1, _rng: mulberry32((seed ^ 0x51f15e) >>> 0),
+      _acc: { pry: 0, peel: 0, crack: 0, debris: 0, onWax: false, painRate: 0, drum: false, fx: 0, fy: 0 },
+      _lastPain: -1, _lastCrack: -1, _crackAcc: 0, _debAcc: 0, _redMax: 0
+    };
+    var defs = levelDef.pieces || [];
+    for (var i = 0; i < defs.length; i++) {
+      var d = defs[i];
+      var ps = d.seed != null ? d.seed : ((seed * 31 + i * 7919 + 17) >>> 0);
+      var p = makePiece(d.type, d.x, d.y, d.size, ps,
+        { elong: d.elong, angle: d.angle, curl: d.curl, curlDir: d.curlDir, id: world._nextId++ });
+      if (p.cells > 0) { world.pieces.push(p); world.stats.totalCells += p.initialCells; }
+    }
+    return world;
+  }
+
+  function byId(world, id) {
+    if (id == null) return null;
+    for (var i = 0; i < world.pieces.length; i++) if (world.pieces[i].id === id) return world.pieces[i];
+    return null;
+  }
+
+  function remainingFraction(world, excludeHooked) {
+    var s = 0;
+    for (var i = 0; i < world.pieces.length; i++) {
+      var p = world.pieces[i];
+      if (p.state === 'wall') s += excludeHooked ? p._stuck : p.cells;
+      else if (p.state === 'falling') s += p.cells;  
+    }
+    return world.stats.totalCells > 0 ? clamp(s / world.stats.totalCells, 0, 1) : 0;
+  }
+
+  function emit(world, ev) { world.events.push(ev); }
+
+  function hookCell(world, p, k) {
+    if (p.hooked[k]) return;
+    p.hooked[k] = 1; p.lift[k] = 1; p._stuck--;
+    p._frontDirty = true; p._dfDirty = true; p._dirty = true;
+    var i = k % p.gw, j = (k - i) / p.gw;
+    var rx = p.ox + (i + 0.5) * p.cell, ry = p.oy + (j + 0.5) * p.cell;
+    if (!p._flap) {
+      ensureBuffers(p);
+      p._flap = true; p._S = 0; p._gx = rx; p._gy = ry; p._gn = 1;
+      world.flapId = p.id; p._relax = false; p._dfValid = false; p._geoEx = 0;
+      var vx = p.px - rx, vy = p.py - ry, vl = Math.sqrt(vx * vx + vy * vy);
+      if (vl < 1) { vx = world.tip.x - rx; vy = world.tip.y - ry; vl = Math.sqrt(vx * vx + vy * vy) || 1; }
+      p._nx = vx / vl; p._ny = vy / vl; p._ux = p._nx; p._uy = p._ny;
+      p._Hx = rx + p._nx * p.cell; p._Hy = ry + p._ny * p.cell; p._Lg = p.cell;
+    } else if (p._gn < 6) {  
+      p._gn++; p._gx += (rx - p._gx) / p._gn; p._gy += (ry - p._gy) / p._gn;
+    }
+  }
+  function canHook(world, p) {
+    return world.carryId == null && (world.flapId == null || world.flapId === p.id);
+  }
+
+  function rebuildFront(p) {
+    var gw = p.gw, gh = p.gh, n = gw * gh, m = p.mask, hk = p.hooked, lift = p.lift;
+    var fr = p._front, isF = p._isFront, nf = 0, sx = 0, sy = 0, nh = 0, c = p.cell;
+    var FL = TUNE.frontFloor, NL = TUNE.nearLift;
+    for (var k = 0; k < n; k++) {
+      isF[k] = 0;
+      if (!m[k]) continue;
+      var i = k % gw, j = (k - i) / gw;
+      if (hk[k]) { nh++; sx += i; sy += j; continue; }
+      if ((i > 0 && hk[k - 1]) || (i < gw - 1 && hk[k + 1]) || (j > 0 && hk[k - gw]) || (j < gh - 1 && hk[k + gw])) {
+        fr[nf++] = k; isF[k] = 1;
+        if (lift[k] < FL) lift[k] = FL;         
+      }
+    }
+    for (var f = 0; f < nf; f++) {
+      var q = fr[f], qi = q % gw, qj = (q - qi) / gw;
+      if (qi > 0 && m[q - 1] && !hk[q - 1] && !isF[q - 1] && lift[q - 1] < NL) lift[q - 1] = NL;
+      if (qi < gw - 1 && m[q + 1] && !hk[q + 1] && !isF[q + 1] && lift[q + 1] < NL) lift[q + 1] = NL;
+      if (qj > 0 && m[q - gw] && !hk[q - gw] && !isF[q - gw] && lift[q - gw] < NL) lift[q - gw] = NL;
+      if (qj < gh - 1 && m[q + gw] && !hk[q + gw] && !isF[q + gw] && lift[q + gw] < NL) lift[q + gw] = NL;
+    }
+    p._nFront = nf; p._nHooked = nh;
+    if (nh) { p._hcx = p.ox + (sx / nh + 0.5) * c; p._hcy = p.oy + (sy / nh + 0.5) * c; }
+    p._frontDirty = false;
+  }
+
+  function computeDf(p) {
+    var gw = p.gw, gh = p.gh, n = gw * gh, m = p.mask, hk = p.hooked, sd = p._sd, isF = p._isFront;
+    var c = p.cell, cd = c * 1.41421356, BIG = 1e9, i, j, k, v;
+    for (k = 0; k < n; k++) sd[k] = !m[k] ? -1 : hk[k] ? BIG : isF[k] ? 0 : -1;
+    for (var it = 0; it < 2; it++) {
+      for (j = 0; j < gh; j++) for (i = 0; i < gw; i++) {
+        k = j * gw + i; v = sd[k]; if (v <= 0) continue;
+        if (i > 0 && sd[k - 1] >= 0 && sd[k - 1] + c < v) v = sd[k - 1] + c;
+        if (j > 0) {
+          if (sd[k - gw] >= 0 && sd[k - gw] + c < v) v = sd[k - gw] + c;
+          if (i > 0 && sd[k - gw - 1] >= 0 && sd[k - gw - 1] + cd < v) v = sd[k - gw - 1] + cd;
+          if (i < gw - 1 && sd[k - gw + 1] >= 0 && sd[k - gw + 1] + cd < v) v = sd[k - gw + 1] + cd;
+        }
+        sd[k] = v;
+      }
+      for (j = gh - 1; j >= 0; j--) for (i = gw - 1; i >= 0; i--) {
+        k = j * gw + i; v = sd[k]; if (v <= 0) continue;
+        if (i < gw - 1 && sd[k + 1] >= 0 && sd[k + 1] + c < v) v = sd[k + 1] + c;
+        if (j < gh - 1) {
+          if (sd[k + gw] >= 0 && sd[k + gw] + c < v) v = sd[k + gw] + c;
+          if (i < gw - 1 && sd[k + gw + 1] >= 0 && sd[k + gw + 1] + cd < v) v = sd[k + gw + 1] + cd;
+          if (i > 0 && sd[k + gw - 1] >= 0 && sd[k + gw - 1] + cd < v) v = sd[k + gw - 1] + cd;
+        }
+        sd[k] = v;
+      }
+    }
+    var mx = c;
+    for (k = 0; k < n; k++) if (sd[k] > mx && sd[k] < BIG) mx = sd[k];
+    for (k = 0; k < n; k++) if (sd[k] >= BIG) sd[k] = mx;  
+    p._dfDirty = false; p._dfValid = true;
+  }
+
+  function extractPiece(world, src, sel, val) {
+    var gw = src.gw, gh = src.gh, i0 = gw, i1 = -1, j0 = gh, j1 = -1, i, j, k;
+    for (j = 0; j < gh; j++) for (i = 0; i < gw; i++) {
+      k = j * gw + i;
+      if (src.mask[k] && sel[k] === val) { if (i < i0) i0 = i; if (i > i1) i1 = i; if (j < j0) j0 = j; if (j > j1) j1 = j; }
+    }
+    if (i1 < 0) return null;
+    var nw = i1 - i0 + 1, nh = j1 - j0 + 1;
+    var p = allocPiece(src.type, nw, nh);
+    p.id = world._nextId++; p.state = src.state; p.cell = src.cell;
+    p.ox = src.ox + i0 * src.cell; p.oy = src.oy + j0 * src.cell;
+    p.px = p.ox + nw * src.cell / 2; p.py = p.oy + nh * src.cell / 2;
+    p._intact = false;
+    p._nx = src._nx; p._ny = src._ny; p._ux = src._ux; p._uy = src._uy;
+    for (j = 0; j < nh; j++) for (i = 0; i < nw; i++) {
+      var ks = (j + j0) * gw + (i + i0), kd = j * nw + i;
+      if (!src.mask[ks] || sel[ks] !== val) continue;
+      p.mask[kd] = 1; p.thick[kd] = src.thick[ks]; p.tone[kd] = src.tone[ks];
+      p.adh[kd] = src.adh[ks]; p._adh0[kd] = src._adh0[ks]; p.lift[kd] = src.lift[ks];
+      p.hooked[kd] = src.hooked[ks]; p.crack[kd] = src.crack[ks]; p.dx[kd] = src.dx[ks]; p.dy[kd] = src.dy[ks];
+      src.mask[ks] = 0; src.hooked[ks] = 0; src.lift[ks] = 0; src.dx[ks] = 0; src.dy[ks] = 0;
+    }
+    recount(p); p.initialCells = p.cells;
+    recount(src); src._dirty = true; src._frontDirty = true; src._dfDirty = true;
+    return p;
+  }
+
+  function removeCellsAsDebris(world, p, sel, val) {
+    var n = p.gw * p.gh, cnt = 0, sx = 0, sy = 0;
+    for (var k = 0; k < n; k++) {
+      if (!p.mask[k] || sel[k] !== val) continue;
+      var i = k % p.gw, j = (k - i) / p.gw;
+      sx += p.ox + (i + 0.5) * p.cell + p.dx[k]; sy += p.oy + (j + 0.5) * p.cell + p.dy[k];
+      p.mask[k] = 0; p.hooked[k] = 0; p.lift[k] = 0; p.dx[k] = 0; p.dy[k] = 0; cnt++;
+    }
+    if (cnt) {
+      recount(p); p._dirty = true; p._frontDirty = true;
+      world.stats.debrisCells += cnt;
+      emit(world, { t: 'debris', x: sx / cnt, y: sy / cnt, n: Math.max(1, Math.round(cnt / 2)), type: p.type, cells: cnt });
+    }
+    return cnt;
+  }
+
+  function splitRemnants(world, p) {
+    if (p.cells > 0 && p.cells < TUNE.minRemnant) removeCellsAsDebris(world, p, p.mask, 1);
+    if (p.cells === 0) { p.state = 'removed'; p._empty = true; return; }
+    var n = p.gw * p.gh, lab = scratchA(n), sizes = labelComponents(p, lab);
+    if (sizes.length <= 2) return;
+    var best = 1;
+    for (var h = 2; h < sizes.length; h++) if (sizes[h] > sizes[best]) best = h;
+    for (h = 1; h < sizes.length; h++) {
+      if (h === best) continue;
+      if (sizes[h] < TUNE.minRemnant) removeCellsAsDebris(world, p, lab, h);  
+      else { var np = extractPiece(world, p, lab, h); if (np) { np.state = 'wall'; world.pieces.push(np); } }
+    }
+  }
+
+  function endFlap(world, p) {
+    p._flap = false; p._S = 0;
+    if (world.flapId === p.id) world.flapId = null;
+    p._relax = true; p._frontDirty = true; p._dirty = true;
+  }
+
+  function tear(world, p, why) {
+    var P = p._P, tip = world.tip, rng = world._rng;
+    if (p._frontDirty) rebuildFront(p);
+    for (var f = 0; f < p._nFront; f++) {
+      var k = p._front[f];
+      p.lift[k] = Math.max(p.lift[k], Math.min(0.9, 0.5 + 0.3 * rng()));
+    }
+    var nh = p._nHooked, gx = p._gx, gy = p._gy;
+    endFlap(world, p);
+    p._intact = false;
+    var chunk = false;
+    if (P.chunk) nh += growChunk(p), chunk = true;  
+    if (nh < P.minFrag) {
+      removeCellsAsDebris(world, p, p.hooked, 1);
+      if (P.crack) emit(world, { t: 'crack', x: tip.x, y: tip.y, size: clamp(nh / 30, 0.1, 1) });
+    } else {
+      var frag = extractPiece(world, p, p.hooked, 1);
+      frag.state = 'wall';
+      world.pieces.push(frag);
+      if (P.crack) emit(world, { t: 'crack', x: tip.x, y: tip.y, size: clamp(frag.cells / 60, 0.15, 1) });
+      if (chunk) {
+        emit(world, { t: 'detach', x: tip.x, y: tip.y, id: frag.id, cells: frag.cells, whole: false, chunk: true });
+      } else {
+        if (!P.noTearStat) world.stats.tears++;
+        emit(world, { t: 'tear', x: tip.x, y: tip.y, cells: frag.cells, id: frag.id, from: p.id, why: why || 'speed' });
+      }
+      startCarry(world, frag, gx, gy, false);
+    }
+    splitRemnants(world, p);
+  }
+
+  function growChunk(p) {
+    var gw = p.gw, gh = p.gh, n = gw * gh, m = p.mask, hk = p.hooked, q = p._q, head = 0, tail = 0, add = 0;
+    var thr = TUNE.chunkCrack, cap = TUNE.chunkMax;
+    for (var k = 0; k < n; k++) if (m[k] && hk[k]) q[tail++] = k;
+    while (head < tail && add < cap) {
+      var c = q[head++], ci = c % gw, cj = (c - ci) / gw;
+      for (var d = 0; d < 4; d++) {
+        var nk = d === 0 ? (ci > 0 ? c - 1 : -1) : d === 1 ? (ci < gw - 1 ? c + 1 : -1) : d === 2 ? (cj > 0 ? c - gw : -1) : (cj < gh - 1 ? c + gw : -1);
+        if (nk < 0 || !m[nk] || hk[nk]) continue;
+        if (p.crack[nk] < thr && p.lift[nk] < 0.5) continue;
+        hk[nk] = 1; p.lift[nk] = 1; q[tail++] = nk; add++;
+      }
+    }
+    if (add) recount(p);
+    return add;
+  }
+
+  function freeFragment(world, p) {
+    var gx = p._gx, gy = p._gy;
+    endFlap(world, p);
+    var frag = extractPiece(world, p, p.hooked, 1);
+    if (!frag) return;
+    frag.state = 'wall'; world.pieces.push(frag);
+    emit(world, { t: 'detach', x: world.tip.x, y: world.tip.y, id: frag.id, cells: frag.cells, whole: false });
+    startCarry(world, frag, gx, gy, false);
+    splitRemnants(world, p);
+  }
+
+  function detachWhole(world, p) {
+    var n = p.gw * p.gh, gx = p._gx, gy = p._gy;
+    var whole = p._intact && p.cells >= p.initialCells * 0.9;
+    for (var k = 0; k < n; k++) if (p.mask[k] && !p.hooked[k]) { p.hooked[k] = 1; p.lift[k] = 1; }
+    p._stuck = 0;
+    endFlap(world, p);
+    emit(world, { t: 'detach', x: world.tip.x, y: world.tip.y, id: p.id, cells: p.cells, whole: whole });
+    startCarry(world, p, gx, gy, whole);
+  }
+
+  function startCarry(world, p, gx, gy, whole) {
+    var tip = world.tip, n = p.gw * p.gh, c = p.cell;
+    p.state = 'carried'; p._whole = !!whole;
+    world.carryId = p.id;
+    if (world.flapId === p.id) world.flapId = null;
+    p._flap = false; p._relax = false;
+    var sx = 0, sy = 0, cnt = 0;
+    for (var k = 0; k < n; k++) {
+      if (!p.mask[k]) continue;
+      p.hooked[k] = 1; p.lift[k] = 1;
+      var i = k % p.gw, j = (k - i) / p.gw;
+      sx += p.ox + (i + 0.5) * c; sy += p.oy + (j + 0.5) * c; cnt++;
+    }
+    p._stuck = 0;
+    p._ox0 = p.ox; p._oy0 = p.oy; p._ax = gx; p._ay = gy;
+    p._cpx = tip.x; p._cpy = tip.y; p._cvx = tip.vx * 0.3; p._cvy = tip.vy * 0.3;
+    var tx = p._cpx - gx, ty = p._cpy - gy;
+    for (k = 0; k < n; k++) if (p.mask[k]) { p.dx[k] -= tx; p.dy[k] -= ty; } 
+    p.ox = p._ox0 + tx; p.oy = p._oy0 + ty;
+    p.px = p._cpx; p.py = p._cpy; p.angle = 0; p._av = 0;
+    p._hx = cnt ? sx / cnt - gx : 0; p._hy = cnt ? sy / cnt - gy : 0;
+    p._phase = world._rng() * 6.2832; p._settled = false;
+    carryTargets(p);
+    p._dirty = true; p._moved = true;
+  }
+
+  function carryTargets(p) {
+    var n = p.gw * p.gh, gw = p.gw, c = p.cell, P = p._P, cr = P.crumple || 0;
+    if (!p._tx || p._tx.length < n) { p._tx = new Float32Array(n); p._ty = new Float32Array(n); }
+    var nx = p._nx, ny = p._ny, ux = p._ux, uy = p._uy;
+    if (!(nx * nx + ny * ny > 0.25)) { nx = 1; ny = 0; }
+    if (!(ux * ux + uy * uy > 0.25)) { ux = nx; uy = ny; }
+    twist(nx, ny, ux, uy, _tw);
+    var rux = nx * _tw[0] - ny * _tw[1], ruy = nx * _tw[1] + ny * _tw[0];  
+    var tx = -ny, ty = nx, gx = p._ax, gy = p._ay, k, i, j, amax = c, lmax = c;
+    var rtx = -ruy, rty = rux;
+    for (k = 0; k < n; k++) {
+      if (!p.mask[k]) continue;
+      i = k % gw; j = (k - i) / gw;
+      var rx = p._ox0 + (i + 0.5) * c - gx, ry = p._oy0 + (j + 0.5) * c - gy;
+      var a = rx * nx + ry * ny, l = Math.abs(rx * tx + ry * ty);
+      if (a > amax) amax = a; if (l > lmax) lmax = l;
+    }
+    var ph = p._phase, wl = 2 * Math.PI / 38;
+    for (k = 0; k < n; k++) {
+      if (!p.mask[k]) { p._tx[k] = 0; p._ty[k] = 0; continue; }
+      i = k % gw; j = (k - i) / gw;
+      var rx2 = p._ox0 + (i + 0.5) * c - gx, ry2 = p._oy0 + (j + 0.5) * c - gy;
+      var a2 = rx2 * nx + ry2 * ny, l2 = rx2 * tx + ry2 * ty;
+      var near = 1 - clamp(Math.abs(a2) / amax, 0, 1);          
+      var fold = 1 - cr * 0.18 * (1 + Math.sin(a2 * wl + l2 * 0.07 + ph));  
+      var along = -a2 * 0.86 * (1 - 0.45 * cr * near) * fold;
+      var lat = l2 * (1 - cr * (0.25 + 0.75 * near));
+      var wob = cr * 1.6 * Math.sin(a2 * wl * 1.3 + ph * 2) * (1 - near);
+      var ox = rux * along + rtx * lat - ruy * wob, oy = ruy * along + rty * lat + rux * wob;
+      p._tx[k] = ox - rx2; p._ty[k] = oy - ry2;
+    }
+  }
+
+  function removePiece(world, p) {
+    p.state = 'removed';
+    world.carryId = null;
+    world.stats.removedCells += p.cells;
+    if (p._whole) world.stats.wholeSheets++;
+    emit(world, { t: 'remove', x: world.tip.x, y: world.tip.y, id: p.id, cells: p.cells, whole: p._whole });
+    p._moved = true;
+  }
+
+  function release(world) {
+    var tip = world.tip;
+    if (world.carryId != null) {
+      var p = byId(world, world.carryId);
+      world.carryId = null;
+      if (p && p.state === 'carried') {
+        p.state = 'falling'; p._fallT = TUNE.fallTime; p._settled = false;
+        emit(world, { t: 'drop', x: tip.x, y: tip.y, id: p.id });
+      }
+    }
+    if (world.flapId != null) {
+      var f = byId(world, world.flapId);
+      if (f) {
+        var n = f.gw * f.gh;
+        for (var k = 0; k < n; k++) {
+          if (!f.mask[k] || !f.hooked[k]) continue;
+          f.hooked[k] = 0; f.lift[k] = TUNE.restickLift;
+          f._adh0[k] *= TUNE.restickAdh;
+          f.adh[k] = f._adh0[k] * (1 - TUNE.crackAdhDrop * f.crack[k]);
+        }
+        recount(f);
+        endFlap(world, f);
+      } else world.flapId = null;
+    }
+  }
+
+  function land(world, p) {
+    var n = p.gw * p.gh, c = p.cell, P = p._P, k, i, j;
+    p.ox = p._ox0 + (p._cpx - p._ax); p.oy = p._oy0 + (p._cpy - p._ay);
+    p.angle = 0;
+    for (var it = 0; it < 4; it++) {
+      var rmin = 1e9, rmax = 0, sx = 0, sy = 0, cnt = 0;
+      for (k = 0; k < n; k++) {
+        if (!p.mask[k]) continue;
+        i = k % p.gw; j = (k - i) / p.gw;
+        var wx = p.ox + (i + 0.5) * c, wy = p.oy + (j + 0.5) * c, r = Math.hypot(wx - C, wy - C);
+        if (r < rmin) rmin = r; if (r > rmax) rmax = r; sx += wx; sy += wy; cnt++;
+      }
+      if (!cnt) break;
+      var cx = sx / cnt - C, cy = sy / cnt - C, cl = Math.hypot(cx, cy) || 1, shift = 0;
+      if (rmax > CONST.VIEW_R - 4) shift = -(rmax - (CONST.VIEW_R - 4));
+      else if (rmin < CONST.DRUM_EDGE + 4) shift = CONST.DRUM_EDGE + 4 - rmin;
+      if (!shift) break;
+      p.ox += cx / cl * shift; p.oy += cy / cl * shift;
+    }
+    var gw = p.gw, gh = p.gh;
+    for (k = 0; k < n; k++) {
+      p.dx[k] = 0; p.dy[k] = 0;
+      if (!p.mask[k]) continue;
+      i = k % gw; j = (k - i) / gw;
+      var edge = i === 0 || j === 0 || i === gw - 1 || j === gh - 1 || !p.mask[k - 1] || !p.mask[k + 1] || !p.mask[k - gw] || !p.mask[k + gw];
+      p.hooked[k] = 0; p.lift[k] = edge ? 0.55 : 0.2;
+      p._adh0[k] = Math.max(P.adh * 0.12, p._adh0[k] * TUNE.dropAdh);
+      p.adh[k] = p._adh0[k] * (1 - TUNE.crackAdhDrop * p.crack[k]);
+    }
+    p.state = 'wall';
+    recount(p);
+    p._dirty = true; p._moved = true;
+    emit(world, { t: 'land', x: p._cpx, y: p._cpy, id: p.id });
+  }
+
+  function contact(world, h, vx, vy, speed) {
+    var tip = world.tip, A = world._acc, R = CONST.TIP_R, Rc = R + CELL * 0.5, R7 = R * 0.7;
+    var tx = tip.x, ty = tip.y, onWax = false, busy = world.carryId != null;
+    for (var pi = 0; pi < world.pieces.length; pi++) {
+      var p = world.pieces[pi];
+      if (p.state !== 'wall') continue;
+      var c = p.cell, gw = p.gw, gh = p.gh, P = p._P;
+      var Rs = P.crack ? R * TUNE.crackRadius : Rc;     
+      var i0 = Math.max(0, Math.floor((tx - Rs - p.ox) / c)), i1 = Math.min(gw - 1, Math.floor((tx + Rs - p.ox) / c));
+      var j0 = Math.max(0, Math.floor((ty - Rs - p.oy) / c)), j1 = Math.min(gh - 1, Math.floor((ty + Rs - p.oy) / c));
+      if (i0 > i1 || j0 > j1) continue;
+      var m = p.mask, hk = p.hooked, lift = p.lift, hookOK = !busy && canHook(world, p);
+      for (var j = j0; j <= j1; j++) for (var i = i0; i <= i1; i++) {
+        var k = j * gw + i;
+        if (!m[k] || hk[k]) continue;
+        var cxw = p.ox + (i + 0.5) * c, cyw = p.oy + (j + 0.5) * c;
+        var ddx = cxw - tx, ddy = cyw - ty, d = Math.sqrt(ddx * ddx + ddy * ddy);
+        if (d > Rs) continue;
+        if (busy || speed < 1) { if (d < R7) onWax = true; continue; }  
+        if (P.crack && p.crack[k] < 1) {
+          var dc = TUNE.crackRate * P.crack * speed * h * (1 - d / Rs) * (0.7 + 0.6 * p.tone[k]);
+          var oc = p.crack[k], nc = Math.min(1, oc + dc);
+          p.crack[k] = nc; A.crack += nc - oc;
+          p.adh[k] = p._adh0[k] * (1 - TUNE.crackAdhDrop * nc);
+          p._dirty = true;
+        }
+        if (d > Rc) continue;
+        if (d < R7) onWax = true;
+        var wd = 1 - d / Rc;
+        var dl = 0;
+        var e = 0, gxn = 0, gyn = 0;
+        var L = i > 0 ? k - 1 : -1, Rr = i < gw - 1 ? k + 1 : -1, U = j > 0 ? k - gw : -1, D = j < gh - 1 ? k + gw : -1;
+        if (L < 0 || !m[L] || hk[L]) e = 1; else { gxn -= 1; if (lift[L] > 0.5 && e < 0.6) e = 0.6; }
+        if (Rr < 0 || !m[Rr] || hk[Rr]) e = 1; else { gxn += 1; if (lift[Rr] > 0.5 && e < 0.6) e = 0.6; }
+        if (U < 0 || !m[U] || hk[U]) e = 1; else { gyn -= 1; if (lift[U] > 0.5 && e < 0.6) e = 0.6; }
+        if (D < 0 || !m[D] || hk[D]) e = 1; else { gyn += 1; if (lift[D] > 0.5 && e < 0.6) e = 0.6; }
+        if (lift[k] > 0.15) { var el = 0.4 + 0.6 * lift[k]; if (el > e) e = el; }
+        if (e > 0) {
+          var gl = Math.sqrt(gxn * gxn + gyn * gyn), nx, ny;
+          if (gl > 0.5) { nx = gxn / gl; ny = gyn / gl; } else { nx = ddx / (d || 1); ny = ddy / (d || 1); }
+          var vin = vx * nx + vy * ny - TUNE.pryMinSpeed;
+          if (vin > 0) {
+            var pr = TUNE.pryRate * e * wd * Math.min(vin, 400) / 100 * h / p.adh[k] * (1 + 1.5 * lift[k]);
+            if (p._flap && p._isFront[k]) pr *= TUNE.flapPry;  
+            dl += pr; A.pry += pr;
+          }
+        }
+        if (P.crack) A.debris += speed * h * 0.004 * P.crack * wd;
+        if (P.scrapeLift) {
+          var fl = TUNE.flakeScrape * P.scrapeLift * speed * h * wd / Math.max(0.2, p.adh[k]);
+          dl += fl; A.debris += speed * h * 0.003;
+        }
+        if (dl > 0) {
+          var nl = lift[k] + dl;
+          if (nl >= 1) { if (hookOK) hookCell(world, p, k); else lift[k] = 0.97; }
+          else lift[k] = nl;
+          p._dirty = true;
+        }
+      }
+    }
+    return onWax;
+  }
+
+  function flapStep(world, h, vx, vy) {
+    var p = byId(world, world.flapId);
+    if (!p || p.state !== 'wall' || !p._flap) { world.flapId = null; return; }
+    if (p._frontDirty) rebuildFront(p);
+    var P = p._P, tip = world.tip, A = world._acc;
+    if (p._nHooked === 0) { endFlap(world, p); return; }
+    if (p._nFront === 0) { if (p._stuck === 0) detachWhole(world, p); else freeFragment(world, p); return; }
+    var ux = tip.x - p._hcx, uy = tip.y - p._hcy, ul = Math.sqrt(ux * ux + uy * uy);
+    var sp = Math.sqrt(vx * vx + vy * vy);
+    if (ul > 6) { ux /= ul; uy /= ul; } else if (sp > 1) { ux = vx / sp; uy = vy / sp; } else { ux = 0; uy = 0; }
+    var along = vx * ux + vy * uy, tang = Math.abs(vx * uy - vy * ux);
+    var dS = (along > 0 ? along : along * TUNE.slack) + TUNE.sidePull * tang;
+    p._S = Math.max(0, p._S + dS * h);
+    var fr = p._front, fd = p._fd, fw = p._fw, nf = p._nFront, c = p.cell, gw = p.gw;
+    var dmin = 1e9, kmin = fr[0], emin = 1e9, f, k, i, j, LF = TUNE.lateralFalloff;
+    var ax = ux, ay = uy; if (!(ax || ay)) { ax = p._nx; ay = p._ny; }
+    for (f = 0; f < nf; f++) {
+      k = fr[f]; i = k % gw; j = (k - i) / gw;
+      var ex = p.ox + (i + 0.5) * c - tip.x, ey = p.oy + (j + 0.5) * c - tip.y;
+      var pa = ex * ax + ey * ay, pl = ex * ay - ey * ax;
+      var dd = Math.sqrt(pa * pa + pl * pl * LF * LF); fd[f] = dd;
+      if (dd < emin) emin = dd;
+      var de = ex * ex + ey * ey;
+      if (de < dmin) { dmin = de; kmin = k; }
+    }
+    dmin = emin;
+    var fo = TUNE.stressFalloff, fl = TUNE.stressFloor, nx0 = p._nx, ny0 = p._ny, amax = -1e9, gx0 = p._gx, gy0 = p._gy;
+    var stn = TUNE.straighten * (P.stiff != null ? P.stiff : 1);
+    for (f = 0; f < nf; f++) {
+      k = fr[f]; i = k % gw; j = (k - i) / gw;
+      var aa = (p.ox + (i + 0.5) * c - gx0) * nx0 + (p.oy + (j + 0.5) * c - gy0) * ny0;
+      fw[f] = aa; if (aa > amax) amax = aa;
+    }
+    for (f = 0; f < nf; f++) {
+      var lag = amax - fw[f];
+      var z = (fd[f] - dmin) / fo, w = 1 / (1 + z * z);
+      if (w < fl) w = fl;
+      var lb = smoothstep(0, 24, lag);
+      fw[f] = w * (1 + stn * lb);
+      fd[f] = 1 + stn * 0.6 * lb;         
+    }
+    i = kmin % gw; j = (kmin - i) / gw;
+    var ah = Math.min(1, h * 20);
+    p._Hx += (p.ox + (i + 0.5) * c - p._Hx) * ah; p._Hy += (p.oy + (j + 0.5) * c - p._Hy) * ah;
+    var hgx = p._Hx - p._gx, hgy = p._Hy - p._gy, hl = Math.sqrt(hgx * hgx + hgy * hgy);
+    var tnx = p._nx, tny = p._ny;
+    if (hl > 0.5) { tnx = hgx / hl; tny = hgy / hl; }
+    var sw = 0, mx = 0, my = 0, sxx = 0, syy = 0, sxy = 0;
+    for (f = 0; f < nf; f++) {
+      k = fr[f]; i = k % gw; j = (k - i) / gw;
+      var ww = fw[f] * fw[f], px = p.ox + (i + 0.5) * c, py = p.oy + (j + 0.5) * c;
+      sw += ww; mx += ww * px; my += ww * py; sxx += ww * px * px; syy += ww * py * py; sxy += ww * px * py;
+    }
+    if (sw > 0 && nf >= 4) {
+      mx /= sw; my /= sw; sxx = sxx / sw - mx * mx; syy = syy / sw - my * my; sxy = sxy / sw - mx * my;
+      var tr = sxx + syy, dq = Math.sqrt(Math.max(0, (sxx - syy) * (sxx - syy) / 4 + sxy * sxy));
+      var l1 = tr / 2 + dq, l2 = tr / 2 - dq, th = 0.5 * Math.atan2(2 * sxy, sxx - syy);
+      var fnx = -Math.sin(th), fny = Math.cos(th);
+      if ((mx - p._hcx) * fnx + (my - p._hcy) * fny < 0) { fnx = -fnx; fny = -fny; }
+      var wfit = smoothstep(3 * c, 8 * c, hl) * smoothstep(3, 10, l1 / Math.max(1, l2)) * 0.85;
+      tnx = tnx * (1 - wfit) + fnx * wfit; tny = tny * (1 - wfit) + fny * wfit;
+    }
+    var an = Math.min(1, h * 10), nnx = p._nx + (tnx - p._nx) * an, nny = p._ny + (tny - p._ny) * an;
+    var nl2 = Math.sqrt(nnx * nnx + nny * nny);
+    if (nl2 > 1e-3) { p._nx = nnx / nl2; p._ny = nny / nl2; }
+    p._Lg = Math.max(c, hgx * p._nx + hgy * p._ny);    
+    var K = p._S, kp = TUNE.peelGain, S0 = TUNE.peelThresh, vmax = P.vmax, FL = TUNE.frontFloor;
+    var sum = 0, Wact = 0, lift = p.lift, kfl = h / c * (1 - FL);
+    for (f = 0; f < nf; f++) {
+      k = fr[f];
+      if (p.hooked[k]) continue;
+      var v = kp * (K * fw[f] / p.adh[k] - S0);
+      if (v <= 0) continue;
+      if (v > vmax * fd[f]) v = vmax * fd[f];
+      Wact += fw[f];
+      var dl = v * kfl;
+      if (lift[k] + dl >= 1) { dl = 1 - lift[k]; hookCell(world, p, k); }
+      else lift[k] += dl;
+      sum += dl;
+    }
+    if (sum > 0) {
+      p._dirty = true;
+      p._S = Math.max(0, p._S - c * sum / ((1 - FL) * Math.max(1, Wact)));
+      A.peel += sum;
+      A.fx = p._Hx; A.fy = p._Hy;
+    }
+    var dgx = tip.x - (p._gx + p._nx * p._Lg), dgy = tip.y - (p._gy + p._ny * p._Lg), Dg = Math.sqrt(dgx * dgx + dgy * dgy);
+    p._geoEx = Dg - p._Lg * P.stretch - TUNE.gripSlack;
+    if (p._S > P.tear * TUNE.tearMul) tear(world, p, 'speed');
+    else if (p._geoEx > P.geoTear * TUNE.tearMul) tear(world, p, 'reach');
+    else if (p._stuck <= Math.max(2, TUNE.snapFraction * p.cells)) detachWhole(world, p);
+  }
+
+  function addRed(world, x, y, amt) {
+    var s = 1000 / 64, rad = CONST.TIP_R + 8;
+    var gi0 = Math.max(0, Math.floor((x - rad) / s)), gi1 = Math.min(63, Math.floor((x + rad) / s));
+    var gj0 = Math.max(0, Math.floor((y - rad) / s)), gj1 = Math.min(63, Math.floor((y + rad) / s));
+    for (var gj = gj0; gj <= gj1; gj++) for (var gi = gi0; gi <= gi1; gi++) {
+      var cx = (gi + 0.5) * s - x, cy = (gj + 0.5) * s - y, d = Math.sqrt(cx * cx + cy * cy);
+      if (d > rad + s * 0.5) continue;
+      var w = 1 - d / (rad + s * 0.5), k = gj * 64 + gi;
+      var v = world.skinRed[k] + amt * w;
+      world.skinRed[k] = v > 1 ? 1 : v;
+      if (v > world._redMax) world._redMax = Math.min(1, v);
+    }
+  }
+
+  function painStep(world, h, speed, down, onWax) {
+    world.pain = Math.max(0, world.pain - TUNE.painDecay * h);
+    if (!down) return;
+    var tip = world.tip, A = world._acc;
+    var r = Math.hypot(tip.x - C, tip.y - C), rate = 0, drum = false, red = 0;
+    if (r < CONST.DRUM_EDGE) {
+      drum = true;
+      rate = r < CONST.DRUM_R ? TUNE.drumRate
+        : TUNE.drumEdgeRate * (0.4 + 0.6 * (CONST.DRUM_EDGE - r) / (CONST.DRUM_EDGE - CONST.DRUM_R));
+      rate += TUNE.painRate * speed / 300;
+      red = 0.3;
+    } else if (!onWax) {
+      var holding = world.carryId != null || world.flapId != null;
+      var thr = TUNE.gentleSpeed * (holding ? TUNE.painHoldMul : 1), ex = speed - thr;
+      if (ex > 0) { rate = TUNE.painRate * ex / TUNE.gentleSpeed; red = ex / TUNE.gentleSpeed; }
+    }
+    if (rate > 0) {
+      world.pain = Math.min(1, world.pain + rate * h);
+      world.painTotal += rate * h;
+      if (rate > A.painRate) A.painRate = rate;
+      if (drum) A.drum = true;
+      addRed(world, tip.x, tip.y, Math.min(2, red) * TUNE.redRate * h);
+    }
+  }
+
+  function carriedStep(world, h, speed) {
+    var tip = world.tip, rt = Math.hypot(tip.x - C, tip.y - C);
+    for (var pi = 0; pi < world.pieces.length; pi++) {
+      var p = world.pieces[pi];
+      if (p.state === 'carried') {
+        var ax = (tip.x - p._cpx) * TUNE.carrySpring - p._cvx * TUNE.carryDamp;
+        var ay = (tip.y - p._cpy) * TUNE.carrySpring - p._cvy * TUNE.carryDamp;
+        p._cvx += ax * h; p._cvy += ay * h;
+        p._cpx += p._cvx * h; p._cpy += p._cvy * h;
+        var hl = Math.sqrt(p._hx * p._hx + p._hy * p._hy) + 20;
+        var cr = (p._cvx * p._hy - p._cvy * p._hx) / hl;
+        var target = clamp(cr * TUNE.swing * 0.01, -0.45, 0.45) +
+          TUNE.wobble * Math.sin(world.time * 9 + p._phase) * Math.min(1, speed / 200);
+        p._av += ((target - p.angle) * 160 - p._av * 14) * h;
+        p.angle += p._av * h;
+        p.ox = p._ox0 + p._cpx - p._ax; p.oy = p._oy0 + p._cpy - p._ay;
+        p.px = p._cpx; p.py = p._cpy; p._moved = true;
+        if (rt > CONST.EXIT_R && world.carryId === p.id) removePiece(world, p);
+      } else if (p.state === 'falling') {
+        p._cpx += p._cvx * h; p._cpy += p._cvy * h;
+        var damp = Math.max(0, 1 - 6 * h);
+        p._cvx *= damp; p._cvy *= damp;
+        p.angle *= Math.max(0, 1 - 10 * h);
+        p.ox = p._ox0 + p._cpx - p._ax; p.oy = p._oy0 + p._cpy - p._ay;
+        p.px = p._cpx; p.py = p._cpy; p._moved = true;
+        p._fallT -= h;
+        if (p._fallT <= 0) land(world, p);
+      }
+    }
+  }
+
+  function displayFlap(world, p, dt) {
+    if (p._frontDirty) rebuildFront(p);
+    if (p._dfDirty || !p._dfValid) computeDf(p);
+    var P = p._P, tip = world.tip, n = p.gw * p.gh, gw = p.gw, c = p.cell, st = P.stretch || 1;
+    var al = Math.min(1, dt * TUNE.flapFollow), gx = p._gx, gy = p._gy, sd = p._sd, isF = p._isFront, lift = p.lift, ch = 0;
+    var nx = p._nx, ny = p._ny, Lg = p._Lg, Hx = gx + nx * Lg, Hy = gy + ny * Lg;  
+    var vx = tip.x - Hx, vy = tip.y - Hy, Dg = Math.sqrt(vx * vx + vy * vy);
+    var ux = nx, uy = ny;
+    if (Dg > 1e-3) { var wb = smoothstep(2, 12, Dg); ux = nx * (1 - wb) + vx / Dg * wb; uy = ny * (1 - wb) + vy / Dg * wb; }
+    var a2 = Math.min(1, dt * 14);
+    ux = p._ux + (ux - p._ux) * a2; uy = p._uy + (uy - p._uy) * a2;
+    var ull = Math.sqrt(ux * ux + uy * uy);
+    if (ull > 1e-3) { ux /= ull; uy /= ull; } else { ux = nx; uy = ny; }
+    p._ux = ux; p._uy = uy;
+    var E = Math.max(Dg, (P.phiMin || 0.35) * Lg); if (E > st * Lg) E = st * Lg;
+    var kap = clamp(st * Lg / E - 1, 0, 0.6), EL = E;
+    twist(nx, ny, ux, uy, _tw);
+    var rc = _tw[0], rs = _tw[1];
+    var bulgeCap = (st - 1) * 4 * c + 1;
+    for (var k = 0; k < n; k++) {
+      if (!p.mask[k]) continue;
+      var i = k % gw, j = (k - i) / gw, tx = 0, ty = 0;
+      var rx = p.ox + (i + 0.5) * c, ry = p.oy + (j + 0.5) * c;
+      if (p.hooked[k]) {
+        var sc = sd[k], sl = Lg - ((rx - gx) * nx + (ry - gy) * ny), sv = sc < sl ? sc : sl;
+        if (sv < 0) sv = 0;
+        var x = sv / Lg, g = x <= 1 ? x + kap * (x * x - x) : 1 + 0.4 * (x - 1);
+        var ax = rx + nx * (sv + EL * g), ay = ry + ny * (sv + EL * g);
+        var qx = ax - Hx, qy = ay - Hy, bx = Hx + qx * rc - qy * rs, by = Hy + qx * rs + qy * rc;
+        var wb2 = smoothstep(0.1, 1, x);
+        tx = ax + (bx - ax) * wb2 - rx; ty = ay + (by - ay) * wb2 - ry;
+        var nl = 0.55 + 0.45 * smoothstep(0.5 * c, 3.5 * c, sc);
+        if (lift[k] !== nl) { lift[k] = nl; ch += 0.1; }
+      } else if (isF[k] && lift[k] > 0.02) {
+        var sg = 0.06 * lift[k] * st;
+        tx = (tip.x - rx) * sg; ty = (tip.y - ry) * sg;
+        var tl = Math.sqrt(tx * tx + ty * ty);
+        if (tl > bulgeCap * lift[k]) { tx *= bulgeCap * lift[k] / tl; ty *= bulgeCap * lift[k] / tl; }
+      }
+      var ndx = p.dx[k] + (tx - p.dx[k]) * al, ndy = p.dy[k] + (ty - p.dy[k]) * al;
+      ch += Math.abs(ndx - p.dx[k]) + Math.abs(ndy - p.dy[k]);
+      p.dx[k] = ndx; p.dy[k] = ndy;
+    }
+    if (ch > 0.01) p._dirty = true;
+  }
+
+  function displayRelax(p, dt, mode) {
+    var n = p.gw * p.gh, al = Math.min(1, dt * (mode ? 6 : 8)), mx = 0;
+    var T = mode && p._tx ? p._tx : null, TY = T ? p._ty : null;
+    for (var k = 0; k < n; k++) {
+      if (!p.mask[k]) continue;
+      var tx = T ? T[k] : 0, ty = T ? TY[k] : 0;
+      var ex = tx - p.dx[k], ey = ty - p.dy[k];
+      p.dx[k] += ex * al; p.dy[k] += ey * al;
+      var e = Math.abs(ex) + Math.abs(ey); if (e > mx) mx = e;
+    }
+    if (mx > 0.02) p._dirty = true;
+    else return true;  
+    return false;
+  }
+
+  function step(world, input, dt) {
+    dt = +dt || 0;
+    if (dt <= 0) return;
+    if (dt > TUNE.maxDt) dt = TUNE.maxDt;
+    var tip = world.tip, A = world._acc;
+    A.pry = 0; A.peel = 0; A.crack = 0; A.onWax = false; A.painRate = 0; A.drum = false;
+    var ix = +input.x, iy = +input.y;
+    if (!(ix === ix)) ix = tip.x; if (!(iy === iy)) iy = tip.y;
+    var rr = Math.hypot(ix - C, iy - C);
+    if (rr > TIP_MAX_R) { ix = C + (ix - C) * TIP_MAX_R / rr; iy = C + (iy - C) * TIP_MAX_R / rr; }
+    var down = !!input.down;
+    var x0 = tip.x, y0 = tip.y;
+    var vx = (ix - x0) / dt, vy = (iy - y0) / dt, speed = Math.sqrt(vx * vx + vy * vy);
+    tip.vx = vx; tip.vy = vy;
+    if (tip.down && !down) release(world);
+    tip.down = down;
+
+    var ns = Math.max(1, Math.ceil(dt / TUNE.substep - 1e-6)), h = dt / ns;
+    for (var s = 0; s < ns; s++) {
+      var f = (s + 1) / ns;
+      tip.x = x0 + (ix - x0) * f; tip.y = y0 + (iy - y0) * f;
+      world.time += h;
+      var onWax = false;
+      if (down) {
+        onWax = contact(world, h, vx, vy, speed);
+        if (world.flapId != null && world.carryId == null) flapStep(world, h, vx, vy);
+      }
+      if (onWax) A.onWax = true;
+      painStep(world, h, speed, down, onWax);
+      carriedStep(world, h, speed);
+    }
+
+    var fp = world.flapId != null ? byId(world, world.flapId) : null;
+    world.strain = fp ? clamp(Math.max(fp._S / fp._P.tear, fp._geoEx / fp._P.geoTear) / TUNE.tearMul, 0, 1) : 0;
+
+    var t = world.time;
+    if (down && speed > 2) emit(world, { t: 'scrape', x: tip.x, y: tip.y, speed: speed, onWax: A.onWax });
+    if (A.pry > 0.003) emit(world, { t: 'pry', x: tip.x, y: tip.y, amount: Math.min(1, A.pry) });
+    if (A.peel > 0.001) emit(world, { t: 'peel', x: A.fx, y: A.fy, rate: A.peel / dt });
+    world._crackAcc += A.crack;
+    if (world._crackAcc > 0.5 && t - world._lastCrack > 0.07) {
+      emit(world, { t: 'crack', x: tip.x, y: tip.y, size: clamp(world._crackAcc / 5, 0.08, 1) });
+      world._crackAcc = 0; world._lastCrack = t;
+    }
+    world._debAcc += A.debris; A.debris = 0;
+    if (world._debAcc >= 1) {
+      var nd = Math.floor(world._debAcc); world._debAcc -= nd;
+      emit(world, { t: 'debris', x: tip.x, y: tip.y, n: nd, type: nearestType(world, tip.x, tip.y) || 'flaky' });
+    }
+    if (A.painRate > 0 && t - world._lastPain >= TUNE.painEventInterval) {
+      emit(world, { t: 'pain', x: tip.x, y: tip.y, amount: clamp(A.painRate / 3, 0.05, 1), drum: A.drum, level: world.pain });
+      world._lastPain = t;
+    }
+
+    for (var pi = 0; pi < world.pieces.length; pi++) {
+      var p = world.pieces[pi];
+      if (p.state === 'wall') {
+        if (p._flap && world.flapId === p.id) displayFlap(world, p, dt);
+        else if (p._relax) { if (displayRelax(p, dt, 0)) p._relax = false; }
+      } else if (p.state === 'carried') {
+        if (!p._settled && displayRelax(p, dt, 1)) p._settled = true;
+      } else if (p.state === 'falling') {
+        displayRelax(p, dt, 0);
+      }
+      if (p._dirty) { p.shapeVersion++; p.version++; }
+      else if (p._moved) p.version++;
+      p._dirty = false; p._moved = false;
+    }
+
+    if (world._redMax > 0) {
+      var dec = TUNE.redFade * dt, sr = world.skinRed, mx = 0;
+      for (var k = 0; k < 4096; k++) {
+        var v = sr[k];
+        if (v > 0) { v -= dec; if (v < 0) v = 0; sr[k] = v; if (v > mx) mx = v; }
+      }
+      world._redMax = mx;
+    }
+  }
+
+  function nearestType(world, x, y) {
+    var best = null, bd = 1e9;
+    for (var i = 0; i < world.pieces.length; i++) {
+      var p = world.pieces[i];
+      if (p.state !== 'wall') continue;
+      var d = Math.hypot(p.px - x, p.py - y);
+      if (d < bd) { bd = d; best = p.type; }
+    }
+    return best;
+  }
+
+  function cellWorld(p, k, out) {
+    out = out || {};
+    var i = k % p.gw, j = (k - i) / p.gw;
+    var x = p.ox + (i + 0.5) * p.cell + p.dx[k], y = p.oy + (j + 0.5) * p.cell + p.dy[k];
+    if (p.angle) {
+      var ca = Math.cos(p.angle), sa = Math.sin(p.angle), rx = x - p.px, ry = y - p.py;
+      x = p.px + rx * ca - ry * sa; y = p.py + rx * sa + ry * ca;
+    }
+    out.x = x; out.y = y;
+    return out;
+  }
+
+  return {
+    CONST: CONST, TUNE: TUNE, TYPES: TYPES,
+    makePiece: makePiece, createWorld: createWorld, step: step,
+    remainingFraction: remainingFraction, randomLevel: randomLevel,
+    cellWorld: cellWorld, byId: byId, rng: mulberry32
+  };
+})();
+if (typeof module !== 'undefined') module.exports = WaxPhysics;
+
+</script>
+<script>
+
+var Renderer = (function () {
+  'use strict';
+
+  var CX = 500, CY = 500, VIEW_R = 480;
+  var LED_X = 500, LED_Y = 900;     
+  var STEM_X = 500, STEM_Y = 1150;
+  var BG_MAX = 640;                 
+  var CUP_L = 22.5, CUP_W = 14.5; 
+  var TWO_PI = Math.PI * 2;
+
+  var canvas = null, ctx = null, mk = null;
+  var S = 0, k = 1, cssSize = 0, dprUsed = 1;
+  var world = null, levelSeed = 1;
+  var bgCanvas = null, shadeCanvas = null, vignCanvas = null, grainCanvas = null, grainPattern = null;
+  var redCanvas = null, redCtx = null, redImg = null, redSum = -1, redAny = false;
+  var cache = {};                      // piece id -> cache entry
+  var particles = [];
+  var sprites = {};
+  var PT = null;                       
+  var painPulse = 0, painDrum = 0, lastT = null, frameNo = 0;
+
+  function rng32(seed) {
+    var a = (seed >>> 0) || 1;
+    return function () {
+      a = (a + 0x6D2B79F5) | 0;
+      var t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  function hash2(x, y, s) {
+    var h = (Math.imul(x | 0, 374761393) + Math.imul(y | 0, 668265263) + Math.imul(s | 0, 1442695041)) | 0;
+    h = Math.imul(h ^ (h >>> 13), 1274126177);
+    h ^= h >>> 16;
+    return (h >>> 0) / 4294967296;
+  }
+  function lattice(rnd) {
+    var t = new Float32Array(65536);
+    for (var i = 0; i < 65536; i++) t[i] = rnd();
+    return t;
+  }
+  function vn(tab, u, v, pm) {
+    var iu = Math.floor(u), iv = Math.floor(v);
+    var fu = u - iu, fv = v - iv;
+    fu = fu * fu * (3 - 2 * fu); fv = fv * fv * (3 - 2 * fv);
+    var i0 = iu & pm, i1 = (iu + 1) & pm, j0 = (iv & 255) << 8, j1 = ((iv + 1) & 255) << 8;
+    var a = tab[j0 + i0], b = tab[j0 + i1], c = tab[j1 + i0], d = tab[j1 + i1];
+    return a + (b - a) * fu + (c - a) * fv + (a - b - c + d) * fu * fv;
+  }
+  function gradTab(tab) {
+    var gx = new Float32Array(65536), gy = new Float32Array(65536);
+    for (var i = 0; i < 65536; i++) { gx[i] = Math.cos(tab[i] * 6.2832); gy[i] = Math.sin(tab[i] * 6.2832); }
+    tab.gx = gx; tab.gy = gy;
+    return tab;
+  }
+  function pn(tab, u, v, pm) {
+    var iu = Math.floor(u), iv = Math.floor(v);
+    var fu = u - iu, fv = v - iv;
+    var su = fu * fu * fu * (fu * (fu * 6 - 15) + 10), sv = fv * fv * fv * (fv * (fv * 6 - 15) + 10);
+    var i0 = iu & pm, i1 = (iu + 1) & pm, j0 = (iv & 255) << 8, j1 = ((iv + 1) & 255) << 8;
+    var GX = tab.gx, GY = tab.gy;
+    var a = j0 + i0, b = j0 + i1, c = j1 + i0, d = j1 + i1;
+    var n00 = GX[a] * fu + GY[a] * fv;
+    var n10 = GX[b] * (fu - 1) + GY[b] * fv;
+    var n01 = GX[c] * fu + GY[c] * (fv - 1);
+    var n11 = GX[d] * (fu - 1) + GY[d] * (fv - 1);
+    var nx0 = n00 + (n10 - n00) * su, nx1 = n01 + (n11 - n01) * su;
+    return 0.5 + 0.75 * (nx0 + (nx1 - nx0) * sv);
+  }
+  function ss(a, b, x) {
+    var t = (x - a) / (b - a);
+    if (t <= 0) return 0;
+    if (t >= 1) return 1;
+    return t * t * (3 - 2 * t);
+  }
+  function clamp255(v) { return v < 0 ? 0 : v > 255 ? 255 : v; }
+  function defaultCreate(w, h) {
+    var c = document.createElement('canvas');
+    c.width = w; c.height = h;
+    return c;
+  }
+  function newCanvas(w, h) {
+    var c = mk(Math.max(1, w | 0), Math.max(1, h | 0));
+    if (c.width !== (Math.max(1, w | 0))) { c.width = Math.max(1, w | 0); c.height = Math.max(1, h | 0); }
+    return c;
+  }
+
+  var TYPES = {
+    dry:   { pal: [[228, 172, 98], [206, 146, 74], [172, 112, 56]], edge: 0.62, inner: 1.0,  hs: 0.8, G: 2.2, gloss: 0.08, shin: 10, sheen: 0.025, vs: 3.6, thin: [230, 200, 148], under: [222, 196, 152], film: 0.15, gain: 1.1 },
+    flaky: { pal: [[238, 224, 186], [222, 202, 158], [196, 174, 134]], edge: 0.45, inner: 0.94, hs: 0.45, G: 2.0, gloss: 0.12, shin: 14, sheen: 0.03, vs: 4.2, thin: [242, 236, 222], under: [236, 230, 216], film: 0.3, gain: 1.04 },
+    soft:  { pal: [[190, 122, 60], [150, 90, 42], [106, 62, 32]], edge: 0.8, inner: 1.0,  hs: 1.0, G: 1.7, gloss: 0.85, shin: 70, sheen: 0.06, vs: 3.0, thin: [212, 152, 90], under: [180, 126, 74], film: 0.1, gain: 1.1 },
+    crust: { pal: [[134, 94, 60], [104, 70, 44], [74, 50, 32]], edge: 0.7, inner: 1.0,  hs: 0.9, G: 2.2, gloss: 0.16, shin: 18, sheen: 0.03, vs: 3.4, thin: [150, 112, 78], under: [140, 108, 80], film: 0.05, gain: 1.0 },
+    sheet: { pal: [[240, 200, 112], [228, 174, 80], [206, 146, 60]], edge: 0.34, inner: 0.9, hs: 0.42, G: 2.2, gloss: 0.5, shin: 40, sheen: 0.04, vs: 3.0, thin: [246, 212, 136], under: [238, 214, 160], film: 0.34, gain: 1.16 }
+  };
+  function typeOf(t) { return TYPES[t] || TYPES.dry; }
+  function palColor(pal, t, out) {
+    if (t < 0) t = 0; else if (t > 1) t = 1;
+    var a, b, f;
+    if (t < 0.5) { a = pal[0]; b = pal[1]; f = t * 2; } else { a = pal[1]; b = pal[2]; f = (t - 0.5) * 2; }
+    out[0] = a[0] + (b[0] - a[0]) * f; out[1] = a[1] + (b[1] - a[1]) * f; out[2] = a[2] + (b[2] - a[2]) * f;
+  }
+
+  function init(cv, opts) {
+    opts = opts || {};
+    canvas = cv;
+    mk = opts.createCanvas || defaultCreate;
+    ctx = canvas.getContext('2d');
+    PT = lattice(rng32(424242));
+    if (opts.cssSize) resize(opts.cssSize, opts.dpr || 1);
+    else resize(canvas.width || 400, 1, true);
+  }
+
+  function resize(css, dpr, keepStyle) {
+    dpr = Math.min(2, Math.max(1, dpr || 1));
+    cssSize = css; dprUsed = dpr;
+    var ns = Math.max(64, Math.round(css * dpr));
+    S = ns; k = S / 1000;
+    canvas.width = S; canvas.height = S;
+    if (!keepStyle && canvas.style) { canvas.style.width = css + 'px'; canvas.style.height = css + 'px'; }
+    genShade();
+    genVignette();
+    genGrain();
+    genSprites();
+    if (!redCanvas) {
+      redCanvas = newCanvas(64, 64); redCtx = redCanvas.getContext('2d');
+      redImg = redCtx.createImageData(64, 64);
+    }
+    cache = {};
+    if (world) genBackground(levelSeed);
+  }
+
+  function setLevel(w, seed) {
+    world = w;
+    levelSeed = (seed == null ? 1 : seed) | 0;
+    cache = {};
+    particles.length = 0;
+    painPulse = 0; redSum = -1;
+    genBackground(levelSeed);
+  }
+
+  function genBackground(seed) {
+    var W = Math.min(S, BG_MAX), kb = W / 1000;
+    var rnd = rng32(seed * 7919 + 13);
+    var T1 = gradTab(lattice(rnd)), T2 = gradTab(lattice(rnd));
+    var pixC = newCanvas(W, W);
+    var pc = pixC.getContext('2d');
+    var img = pc.createImageData(W, W), d = img.data;
+    var Hm = new Float32Array(W * W), Wet = new Float32Array(W * W), Hs = new Float32Array(W * W), Gl = new Float32Array(W * W);
+    var PU = 32, lnS = PU / TWO_PI, invK = 1 / kb;
+    var poreSeed = seed * 31 + 7;
+    var ux = 6 + (rnd() - 0.5) * 8, uy = 8 + (rnd() - 0.5) * 8;
+    var mA = -Math.PI / 3 + (rnd() - 0.5) * 0.25, cA = Math.PI / 3 + (rnd() - 0.5) * 0.25;
+    var mX = Math.cos(mA), mY = Math.sin(mA);
+    var ML = 84;
+    var lpx = ux + mX * ML, lpy = uy + mY * ML;
+    var R2MAX = 490 * 490;
+
+    for (var y = 0; y < W; y++) {
+      var wy = (y + 0.5) * invK - CY;
+      for (var x = 0; x < W; x++) {
+        var i = y * W + x, o = i * 4;
+        var wx = (x + 0.5) * invK - CX;
+        var r2 = wx * wx + wy * wy;
+        if (r2 > R2MAX) { d[o] = d[o + 1] = d[o + 2] = 0; d[o + 3] = 255; continue; }
+        var r = Math.sqrt(r2);
+        var R = 0, G = 0, B = 0, h = 0, wet = 0;
+        var wm = ss(110, 162, r);
+        if (wm > 0) {
+          var rr = r < 100 ? 100 : r;
+          var U = (Math.atan2(wy, wx) / TWO_PI + 0.5) * PU;
+          if (U >= PU) U -= PU;
+          var rn = rr / 480;
+          var V = Math.log(rr) * lnS + 1.2 * rn * rn * rn * rn;  
+          var unitPx = rr / lnS * kb;                             
+          var big = pn(T1, U * 0.5, V * 0.5, 15);
+          var big2 = pn(T1, U, V + 60, 31);
+          var colN = vn(T2, U * 0.5, V * 0.5 + 40, 15);
+          var mid = pn(T1, U * 2, V * 2 + 80, 63);
+          var fine = pn(T2, U * 8, V * 8 + 120, 255);
+          var fFine = ss(2, 5, unitPx / 8);
+          var fMid = ss(1.5, 4, unitPx / 2);
+          var warp = pn(T2, U, V + 10, 31);
+          var fold = 0.5 + 0.5 * Math.sin((V * 0.9 + warp * 1.6) * TWO_PI);
+          fold = fold * fold;
+          fold *= ss(0.3, 0.75, vn(T1, U * 2, V * 2 + 200, 63));
+          var fFold = ss(1.5, 4, unitPx / 1.5);
+          var pu = U * 12, pv = V * 12;
+          var pix = Math.floor(pu), piy = Math.floor(pv);
+          var pore = 0;
+          var pm = pix % 384;
+          if (hash2(pm, piy, poreSeed) < 0.14) {
+            var jx = 0.3 + 0.4 * hash2(pm, piy, poreSeed + 1), jy = 0.3 + 0.4 * hash2(pm, piy, poreSeed + 2);
+            var ddx = pu - pix - jx, ddy = pv - piy - jy;
+            pore = Math.exp(-(ddx * ddx + ddy * ddy) / 0.03) * ss(4, 9, unitPx / 12);
+          }
+          h = 0.9 * big + 0.4 * big2 + 0.12 * mid * fMid + 0.018 * fine * fFine + 0.07 * fold * fFold;
+          Hs[i] = 0.9 * big + 0.4 * big2 + 0.05 * fold * fFold + 0.03 * mid * fMid;  
+          R = 247 - 6 * colN; G = 192 - 12 * colN; B = 160 - 12 * colN;
+          var deep = 1 - ss(150, 330, r);
+          R -= 18 * deep; G -= 34 * deep; B -= 36 * deep;
+          var blush = pn(T2, U * 0.7, V * 0.7 + 500, 31);
+          var bl = ss(0.45, 0.85, blush), pale = 1 - ss(0.1, 0.35, blush);
+          R *= 1 + 0.01 * bl; G *= 1 - 0.05 * bl + 0.02 * pale; B *= 1 - 0.04 * bl + 0.02 * pale;
+          var fv = 1 + (fine - 0.5) * 0.07 * fFine + (mid - 0.5) * 0.08;
+          R *= fv; G *= fv; B *= fv;
+          R *= 1 - 0.07 * pore; G *= 1 - 0.10 * pore; B *= 1 - 0.10 * pore;
+          var fl = fold * fFold; R += 5 * fl; G += 6 * fl; B += 6 * fl;
+          wet = 0.12 + 0.88 * ss(0.32, 0.78, pn(T2, U * 1.1, V * 1.1 + 300, 31)) * (0.7 + 0.3 * ss(0.3, 0.7, pn(T1, U * 3, V * 3 + 340, 127)));
+          var gu = U * 5, gv = V * 5, gix = Math.floor(gu), giy = Math.floor(gv), gm = gix % 160;
+          if (hash2(gm, giy, poreSeed + 9) < 0.035) {
+            var gjx = 0.25 + 0.5 * hash2(gm, giy, poreSeed + 10), gjy = 0.25 + 0.5 * hash2(gm, giy, poreSeed + 11);
+            var gdx = gu - gix - gjx, gdy = gv - giy - gjy;
+            Gl[i] = Math.exp(-(gdx * gdx + gdy * gdy) / 0.012) * ss(2, 6, unitPx / 5);
+          }
+        }
+        if (wm < 1) {
+          var q = r / 122;
+          var px = wx - ux, py = wy - uy;
+          var du = Math.sqrt(px * px + py * py);
+          var t2 = ss(0.1, 1.0, q);
+          var DR = 172 + 22 * t2, DG = 166 - 12 * t2 * t2, DB = 164 - 20 * t2 * t2;
+          var dn = vn(T1, wx * 0.03 + 128, wy * 0.03 + 128, 255);
+          var dv = (dn - 0.5) * 10;
+          DR += dv; DG += dv; DB += dv;
+          var th2 = Math.atan2(py, px);
+          var fu = (th2 / TWO_PI + 0.5) * 64;
+          var fib = (vn(T2, fu, du * 0.03 + 300, 63) - 0.5) * 2 * ss(30, 75, du) * (1 - ss(95, 118, du));
+          var fib2 = (vn(T1, fu * 0.5, du * 0.03 + 310, 31) - 0.5) * 2 * ss(20, 60, du);
+          DR += 3.5 * fib + 4 * fib2; DG += 3.5 * fib + 4 * fib2; DB += 4 * fib + 3 * fib2;
+          var cdx = Math.cos(cA), cdy = Math.sin(cA);
+          var dirL = du > 0.5 ? (px * cdx + py * cdy) / du : 0;
+          var cone = 1 + 0.22 * dirL * ss(8, 80, du) - 0.12 * Math.exp(-(du * du) / 200);
+          cone *= 1 - 0.22 * ss(0.78, 1.0, q);
+          DR *= cone; DG *= cone; DB *= cone;
+          var tm = (px * mX + py * mY) / ML;
+          var perp = Math.abs(-px * mY + py * mX);
+          var mal = 0;
+          if (tm > -0.1 && tm < 1.15) {
+            var wd = 6 + 4 * (1 - tm);
+            mal = Math.exp(-(perp * perp) / (wd * wd)) * ss(-0.1, 0.1, tm) * (1 - ss(0.95, 1.1, tm));
+          }
+          var lpd = (wx - lpx) * (wx - lpx) + (wy - lpy) * (wy - lpy);
+          mal = Math.max(mal, 0.8 * Math.exp(-lpd / 50));
+          DR += (234 - DR) * 0.26 * mal; DG += (214 - DG) * 0.26 * mal; DB += (180 - DB) * 0.26 * mal;
+          if (tm > 0 && tm < 1.05) {
+            var vs = Math.exp(-((perp - 7) * (perp - 7)) / 4) * 0.12 * (1 - ss(0.8, 1.05, tm));
+            DR += (200 - DR) * vs; DG += (140 - DG) * vs; DB += (136 - DB) * vs;
+          }
+          var ang = th2 - cA;
+          while (ang > Math.PI) ang -= TWO_PI;
+          while (ang < -Math.PI) ang += TWO_PI;
+          var aa = Math.abs(ang);
+          var wedge = (1 - ss(0.06, 0.4, aa)) * ss(5, 30, du) * (1 - ss(60, 110, du)) * (0.6 + 0.4 * ss(10, 50, du));
+          DR += (250 - DR) * 0.5 * wedge; DG += (246 - DG) * 0.5 * wedge; DB += (236 - DB) * 0.48 * wedge;
+          var pg = 1 + 0.05 * (-wy / 120) + 0.06 * Math.exp(-((q - 0.5) * (q - 0.5)) / 0.04);
+          DR *= pg; DG *= pg; DB *= pg;
+          var ann = Math.exp(-((q - 0.98) * (q - 0.98)) / 0.004);
+          DR += (214 - DR) * 0.5 * ann; DG += (162 - DG) * 0.5 * ann; DB += (156 - DB) * 0.5 * ann;
+          var dh = q * 0.3 - 0.04 * Math.exp(-(du * du) / 300) + 0.05 * ann;
+          R = DR + (R - DR) * wm; G = DG + (G - DG) * wm; B = DB + (B - DB) * wm;
+          h = dh + (h - dh) * wm; Hs[i] = dh + (Hs[i] - dh) * wm; wet = wet * wm; Gl[i] *= wm;
+        }
+        d[o] = R; d[o + 1] = G; d[o + 2] = B; d[o + 3] = 255;
+        Hm[i] = h; Wet[i] = wet;
+      }
+    }
+
+    var Gs = 10;
+    for (y = 1; y < W - 1; y++) {
+      var wy2 = (y + 0.5) * invK;
+      for (x = 1; x < W - 1; x++) {
+        i = y * W + x;
+        var wx2 = (x + 0.5) * invK;
+        var ex = wx2 - CX, ey = wy2 - CY;
+        if (ex * ex + ey * ey > R2MAX) continue;
+        o = i * 4;
+        var gx = (Hm[i + 1] - Hm[i - 1]) * 0.5 * kb, gy = (Hm[i + W] - Hm[i - W]) * 0.5 * kb;
+        var nx = -gx * Gs, ny = -gy * Gs, nz = 1;
+        var inv = 1 / Math.sqrt(nx * nx + ny * ny + 1);
+        nx *= inv; ny *= inv; nz *= inv;
+        var lx = LED_X - wx2, ly = LED_Y - wy2, lz = 520;
+        var li = 1 / Math.sqrt(lx * lx + ly * ly + lz * lz);
+        lx *= li; ly *= li; lz *= li;
+        var ndl = nx * lx + ny * ly + nz * lz;
+        var shade = 1 + 1.5 * (ndl - lz);
+        if (shade < 0.45) shade = 0.45;
+        var hx = lx, hy = ly, hz = lz + 1;
+        var hi = 1 / Math.sqrt(hx * hx + hy * hy + hz * hz);
+        var sgx = (Hs[i + 1] - Hs[i - 1]) * 0.5 * kb, sgy = (Hs[i + W] - Hs[i - W]) * 0.5 * kb;
+        var snx = -sgx * Gs, sny = -sgy * Gs;
+        var sinv = 1 / Math.sqrt(snx * snx + sny * sny + 1);
+        var ndh = (snx * hx + sny * hy + hz) * hi * sinv;
+        var sp = 0, wt = Wet[i];
+        if (ndh > 0.6) {
+          var p2 = ndh * ndh, p4 = p2 * p2, p8 = p4 * p4, p16 = p8 * p8, p32 = p16 * p16;
+          sp = (0.022 * p8 + 0.11 * p32) * wt;
+          var gl = Gl[i];
+          if (gl > 0.02 && ndh > 0.9) sp += 0.55 * gl * p32 * (0.3 + 0.7 * wt);  
+        }
+        var sR = shade < 1 ? Math.pow(shade, 0.8) : shade, sG = shade < 1 ? Math.pow(shade, 1.06) : shade, sB = shade < 1 ? Math.pow(shade, 1.2) : shade;
+        d[o] = clamp255(d[o] * sR + 255 * sp);
+        d[o + 1] = clamp255(d[o + 1] * sG + 242 * sp);
+        d[o + 2] = clamp255(d[o + 2] * sB + 225 * sp);
+      }
+    }
+    pc.putImageData(img, 0, 0);
+    bgCanvas = newCanvas(S, S);
+    var b = bgCanvas.getContext('2d');
+    b.imageSmoothingEnabled = true;
+    b.drawImage(pixC, 0, 0, S, S);
+
+    b.setTransform(k, 0, 0, k, 0, 0);
+    var nHair = 34;
+    if (world) {
+      if (typeof world.hairs === 'number') nHair = world.hairs;
+      else if (world.levelDef && typeof world.levelDef.hairs === 'number') nHair = world.levelDef.hairs;
+      else if (world.def && typeof world.def.hairs === 'number') nHair = world.def.hairs;
+    }
+    drawFlecks(b, rnd, 16 + Math.floor(rnd() * 10));
+    drawHairs(b, rnd, nHair);
+    b.globalCompositeOperation = 'multiply';
+    b.drawImage(shadeCanvas, 0, 0, 1000, 1000);
+    b.globalCompositeOperation = 'lighter';
+    var lg = b.createRadialGradient(500, 790, 0, 500, 790, 330);
+    lg.addColorStop(0, 'rgba(255,214,170,0.17)');
+    lg.addColorStop(0.45, 'rgba(255,190,150,0.07)');
+    lg.addColorStop(1, 'rgba(255,180,140,0)');
+    b.fillStyle = lg;
+    b.fillRect(170, 460, 660, 660);
+    b.globalCompositeOperation = 'source-over';
+    b.setTransform(1, 0, 0, 1, 0, 0);
+    b.globalCompositeOperation = 'destination-over';
+    b.fillStyle = '#000'; b.fillRect(0, 0, W, W);
+    b.globalCompositeOperation = 'source-over';
+  }
+
+  function drawHairs(b, rnd, n) {
+    b.lineCap = 'round';
+    for (var h = 0; h < n; h++) {
+      var r0 = 215 + 265 * Math.sqrt(rnd());
+      var th = rnd() * TWO_PI;
+      var s = r0 / 480;
+      var blurry = r0 > 410 && rnd() < 0.45;
+      var outward = rnd() < 0.75;
+      var dirA = th + (rnd() - 0.5) * 0.7 + (outward ? 0 : Math.PI);
+      var len = (40 + 80 * rnd()) * s * (blurry ? 1.6 : 1);
+      var x0 = CX + Math.cos(th) * r0, y0 = CY + Math.sin(th) * r0;
+      var x2 = x0 + Math.cos(dirA) * len, y2 = y0 + Math.sin(dirA) * len;
+      var bend = (rnd() - 0.5) * len * 0.4;
+      var x1 = (x0 + x2) / 2 - Math.sin(dirA) * bend, y1 = (y0 + y2) / 2 + Math.cos(dirA) * bend;
+      var w = (blurry ? 5 + 4 * rnd() : 1.3 + 0.8 * rnd()) * s + 0.35;
+      var tone = rnd();
+      var dark = tone < 0.15 ? 0.6 : tone * 0.35;
+      var cr = Math.round(214 - 80 * dark), cg = Math.round(172 - 74 * dark), cb = Math.round(122 - 56 * dark);
+      if (blurry) {
+        for (var p = 0; p < 3; p++) {
+          b.strokeStyle = 'rgba(' + Math.min(255, cr + 30) + ',' + Math.min(255, cg + 30) + ',' + Math.min(255, cb + 30) + ',0.05)';
+          b.lineWidth = w * (1 + p * 0.55);
+          b.beginPath(); b.moveTo(x0, y0); b.quadraticCurveTo(x1, y1, x2, y2); b.stroke();
+        }
+        b.strokeStyle = 'rgba(255,236,210,0.07)';
+        b.lineWidth = w * 0.35;
+        b.beginPath(); b.moveTo(x0, y0); b.quadraticCurveTo(x1, y1, x2, y2); b.stroke();
+        continue;
+      }
+      var sdx = x0 - LED_X, sdy = y0 - LED_Y, sl = Math.sqrt(sdx * sdx + sdy * sdy) || 1;
+      var so = 2.4 * s;
+      sdx = sdx / sl * so; sdy = sdy / sl * so;
+      strokeTaper(b, x0 + sdx * 0.3, y0 + sdy * 0.3, x1 + sdx, y1 + sdy, x2 + sdx * 1.6, y2 + sdy * 1.6, w * 1.6, 'rgba(90,60,40,0.08)');
+      var al = 0.55 + 0.2 * rnd();
+      strokeTaper(b, x0, y0, x1, y1, x2, y2, w, 'rgba(' + cr + ',' + cg + ',' + cb + ',' + al.toFixed(2) + ')');
+      strokeTaper(b, x0, y0, x1, y1, x2, y2, w * 0.45, 'rgba(' + Math.min(255, cr + 30) + ',' + Math.min(255, cg + 30) + ',' + Math.min(255, cb + 24) + ',' + (al * 0.6).toFixed(2) + ')');
+      if (rnd() < 0.45) {
+        var t0 = 0.15 + 0.3 * rnd(), t1 = t0 + 0.25 + 0.25 * rnd();
+        var qa = bez(x0, x1, x2, t0), qb = bez(y0, y1, y2, t0), qc = bez(x0, x1, x2, (t0 + t1) / 2), qd = bez(y0, y1, y2, (t0 + t1) / 2), qe = bez(x0, x1, x2, t1), qf = bez(y0, y1, y2, t1);
+        b.strokeStyle = 'rgba(255,246,228,' + (0.35 + 0.3 * rnd()).toFixed(2) + ')';
+        b.lineWidth = Math.max(0.3, w * 0.35);
+        b.beginPath(); b.moveTo(qa, qb); b.quadraticCurveTo(2 * qc - (qa + qe) / 2, 2 * qd - (qb + qf) / 2, qe, qf); b.stroke();
+      }
+      b.fillStyle = 'rgba(140,96,72,0.12)';
+      b.beginPath(); b.arc(x0, y0, w * 0.9, 0, TWO_PI); b.fill();
+    }
+  }
+  function bez(a, b, c, t) { var it = 1 - t; return it * it * a + 2 * it * t * b + t * t * c; }
+  function strokeTaper(b, x0, y0, x1, y1, x2, y2, w, style) {
+    var N = 6, px = x0, py = y0;
+    b.strokeStyle = style;
+    for (var i = 1; i <= N; i++) {
+      var t = i / N, it = 1 - t;
+      var qx = it * it * x0 + 2 * it * t * x1 + t * t * x2;
+      var qy = it * it * y0 + 2 * it * t * y1 + t * t * y2;
+      b.lineWidth = Math.max(0.15, w * (1 - (t - 0.5 / N) * 0.85));
+      b.beginPath(); b.moveTo(px, py); b.lineTo(qx, qy); b.stroke();
+      px = qx; py = qy;
+    }
+  }
+  function drawFlecks(b, rnd, n) {
+    for (var f = 0; f < n; f++) {
+      var r0 = 175 + 295 * Math.sqrt(rnd());
+      var th = rnd() * TWO_PI;
+      var s = r0 / 480;
+      var cx = CX + Math.cos(th) * r0, cy = CY + Math.sin(th) * r0;
+      var rad = (2.5 + 6 * rnd() * rnd()) * s + 0.6;
+      var nv = 7, pts = [];
+      var el = 0.5 + 0.5 * rnd(), rot = th + Math.PI / 2 + (rnd() - 0.5);
+      for (var v = 0; v < nv; v++) {
+        var a = v / nv * TWO_PI;
+        var rr = rad * (0.6 + 0.5 * rnd());
+        var lx = Math.cos(a) * rr, ly = Math.sin(a) * rr * el;
+        pts.push(cx + lx * Math.cos(rot) - ly * Math.sin(rot), cy + lx * Math.sin(rot) + ly * Math.cos(rot));
+      }
+      b.fillStyle = 'rgba(90,62,44,0.12)';
+      polyFill(b, pts, 0.8 * s, -1.2 * s);
+      b.fillStyle = 'rgba(252,246,236,' + (0.42 + 0.3 * rnd()).toFixed(2) + ')';
+      polyFill(b, pts, 0, 0);
+      b.strokeStyle = 'rgba(255,255,250,0.35)';
+      b.lineWidth = 0.5 * s + 0.2;
+      b.stroke();
+    }
+  }
+  function polyFill(b, pts, ox, oy) {
+    b.beginPath();
+    b.moveTo(pts[0] + ox, pts[1] + oy);
+    for (var i = 2; i < pts.length; i += 2) b.lineTo(pts[i] + ox, pts[i + 1] + oy);
+    b.closePath(); b.fill();
+  }
+
+  function shadeAt(wx, wy, out) {
+    var dx = wx - CX, dy = wy - CY;
+    var r = Math.sqrt(dx * dx + dy * dy);
+    var wallPart = 0.29 + 0.83 * Math.pow(ss(140, 430, r), 0.66);
+    var drumPart = 0.7 - 0.16 * (r / 120) * (r / 120);
+    var tm = ss(108, 158, r);
+    var g = drumPart + (wallPart - drumPart) * tm;
+    var lx = wx - LED_X, ly = wy - (LED_Y - 50);
+    var led = 0.62 + 0.55 * Math.exp(-(lx * lx + ly * ly) / (380 * 380));
+    var m = g * led;
+    if (m > 1) m = 1;
+    var deep = (1 - ss(130, 360, r)) * tm;
+    out[0] = m; out[1] = m * (0.96 - 0.1 * deep); out[2] = m * (0.93 - 0.15 * deep);
+  }
+  var SGN = 128, SG = null;
+  function genShade() {
+    var W = Math.max(64, Math.round(S / 2));
+    shadeCanvas = newCanvas(W, W);
+    var c = shadeCanvas.getContext('2d');
+    var img = c.createImageData(W, W), d = img.data;
+    var sc = 1000 / W, o3 = [0, 0, 0];
+    for (var y = 0; y < W; y++) {
+      var wy = (y + 0.5) * sc;
+      for (var x = 0; x < W; x++) {
+        shadeAt((x + 0.5) * sc, wy, o3);
+        var o = (y * W + x) * 4;
+        d[o] = clamp255(255 * o3[0]); d[o + 1] = clamp255(255 * o3[1]); d[o + 2] = clamp255(255 * o3[2]); d[o + 3] = 255;
+      }
+    }
+    c.putImageData(img, 0, 0);
+    SG = new Float32Array((SGN + 1) * (SGN + 1) * 3);
+    for (var j = 0; j <= SGN; j++) for (var i = 0; i <= SGN; i++) {
+      shadeAt(i * 1000 / SGN, j * 1000 / SGN, o3);
+      var q = (j * (SGN + 1) + i) * 3;
+      SG[q] = o3[0]; SG[q + 1] = o3[1]; SG[q + 2] = o3[2];
+    }
+  }
+  function shadeSample(wx, wy, out) {
+    var gx = wx / 1000 * SGN, gy = wy / 1000 * SGN;
+    if (gx < 0) gx = 0; else if (gx > SGN - 0.001) gx = SGN - 0.001;
+    if (gy < 0) gy = 0; else if (gy > SGN - 0.001) gy = SGN - 0.001;
+    var ix = gx | 0, iy = gy | 0, fx = gx - ix, fy = gy - iy;
+    var q = (iy * (SGN + 1) + ix) * 3, q2 = q + (SGN + 1) * 3;
+    for (var c = 0; c < 3; c++) {
+      var a = SG[q + c] + (SG[q + 3 + c] - SG[q + c]) * fx;
+      var b = SG[q2 + c] + (SG[q2 + 3 + c] - SG[q2 + c]) * fx;
+      out[c] = a + (b - a) * fy;
+    }
+  }
+
+  function genVignette() {
+    vignCanvas = newCanvas(S, S);
+    var c = vignCanvas.getContext('2d');
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    c.fillStyle = '#000';
+    c.fillRect(0, 0, S, S);
+    c.setTransform(k, 0, 0, k, 0, 0);
+    c.globalCompositeOperation = 'destination-out';
+    c.fillStyle = '#fff';
+    c.beginPath(); c.arc(CX, CY, VIEW_R + 0.5, 0, TWO_PI); c.fill();
+    c.globalCompositeOperation = 'source-over';
+    var g = c.createRadialGradient(CX, CY, 0, CX, CY, VIEW_R + 1);
+    g.addColorStop(0, 'rgba(0,0,0,0)');
+    g.addColorStop(0.6, 'rgba(0,0,0,0)');
+    g.addColorStop(0.8, 'rgba(0,0,0,0.16)');
+    g.addColorStop(0.92, 'rgba(0,0,0,0.45)');
+    g.addColorStop(0.975, 'rgba(0,0,0,0.75)');
+    g.addColorStop(1, 'rgba(0,0,0,0.95)');
+    c.fillStyle = g;
+    c.beginPath(); c.arc(CX, CY, VIEW_R + 1, 0, TWO_PI); c.fill();
+    c.strokeStyle = 'rgba(70,64,60,0.55)';
+    c.lineWidth = 2.2;
+    c.beginPath(); c.arc(CX, CY, VIEW_R + 3, 0, TWO_PI); c.stroke();
+    c.strokeStyle = 'rgba(150,140,130,0.22)';
+    c.lineWidth = 1.2;
+    c.beginPath(); c.arc(CX, CY, VIEW_R + 3.6, Math.PI * 1.05, Math.PI * 1.6); c.stroke();
+    c.strokeStyle = 'rgba(255,90,40,0.06)';
+    c.lineWidth = 3;
+    c.beginPath(); c.arc(CX, CY, VIEW_R - 3, 0, TWO_PI); c.stroke();
+    c.setTransform(1, 0, 0, 1, 0, 0);
+  }
+
+  function genGrain() {
+    var N = 128;
+    grainCanvas = newCanvas(N, N);
+    var c = grainCanvas.getContext('2d');
+    var img = c.createImageData(N, N), d = img.data;
+    var rnd = rng32(9001);
+    for (var i = 0; i < N * N; i++) {
+      var v = (rnd() + rnd() + rnd() - 1.5) * 60 + 128;
+      var o = i * 4;
+      d[o] = clamp255(v + 4); d[o + 1] = clamp255(v); d[o + 2] = clamp255(v - 3); d[o + 3] = 255;
+    }
+    c.putImageData(img, 0, 0);
+    try { grainPattern = ctx.createPattern(grainCanvas, 'repeat'); } catch (e) { grainPattern = null; }
+  }
+
+  function genSprites() {
+    sprites = {};
+    var rnd = rng32(777);
+    var N = 24;
+    for (var tn in TYPES) {
+      var arr = [];
+      var pal = TYPES[tn].pal;
+      for (var v = 0; v < 3; v++) {
+        var c = newCanvas(N, N), x = c.getContext('2d');
+        var tone = 0.25 + 0.5 * rnd();
+        var col = [0, 0, 0]; palColor(pal, tone, col);
+        var pts = [];
+        var nv = 6 + ((rnd() * 3) | 0), el = 0.45 + 0.35 * rnd(), rot = rnd() * Math.PI;
+        for (var j = 0; j < nv; j++) {
+          var a = j / nv * TWO_PI + (rnd() - 0.5) * 0.5, rr = N * (0.24 + 0.2 * rnd());
+          var lx = Math.cos(a) * rr, ly = Math.sin(a) * rr * el;
+          pts.push(N / 2 + lx * Math.cos(rot) - ly * Math.sin(rot), N / 2 + lx * Math.sin(rot) + ly * Math.cos(rot));
+        }
+        var g = x.createLinearGradient(N * 0.5, N * 0.15, N * 0.5, N * 0.85);
+        g.addColorStop(0, 'rgb(' + (col[0] * 0.78 | 0) + ',' + (col[1] * 0.76 | 0) + ',' + (col[2] * 0.74 | 0) + ')');
+        g.addColorStop(0.6, 'rgb(' + (col[0] | 0) + ',' + (col[1] | 0) + ',' + (col[2] | 0) + ')');
+        g.addColorStop(1, 'rgb(' + (Math.min(255, col[0] * 1.1) | 0) + ',' + (Math.min(255, col[1] * 1.1) | 0) + ',' + (Math.min(255, col[2] * 1.08) | 0) + ')');
+        x.globalAlpha = 0.92;
+        x.fillStyle = g;
+        polyFill(x, pts, 0, 0);
+        x.globalAlpha = 1;
+        x.strokeStyle = 'rgba(' + (Math.min(255, col[0] * 1.15) | 0) + ',' + (Math.min(255, col[1] * 1.15) | 0) + ',' + (Math.min(255, col[2] * 1.12) | 0) + ',0.35)';
+        x.lineWidth = 0.8;
+        x.stroke();
+        var lv = [];
+        for (var L = 0; L < 4; L++) {
+          var c2 = newCanvas(N, N), x2 = c2.getContext('2d');
+          x2.drawImage(c, 0, 0);
+          x2.globalCompositeOperation = 'source-atop';
+          x2.fillStyle = 'rgba(30,8,4,' + (0.72 - L * 0.22).toFixed(2) + ')';
+          x2.fillRect(0, 0, N, N);
+          lv.push(c2);
+        }
+        lv.push(c);
+        arr.push(lv);
+      }
+      sprites[tn] = arr;
+    }
+  }
+
+  var MPAD = 2;
+  function getEntry(p) {
+    var P = Math.max(2, Math.min(5, Math.round((p.cell || 4) * k)));
+    var e = cache[p.id];
+    if (!e || e.gw !== p.gw || e.gh !== p.gh || e.P !== P || e.obj !== p) {
+      e = newEntry(p, P);
+      cache[p.id] = e;
+    }
+    if (e.version !== p.version || e.state !== p.state) {
+      rebuild(p, e);
+      e.version = p.version; e.state = p.state;
+    }
+    return e;
+  }
+
+  function newEntry(p, P) {
+    return {
+      gw: p.gw, gh: p.gh, P: P, obj: p, version: -1, state: null,
+      fM: null, fA: null, fT: null, fN: null, fL: null, fK: null, fF: null, fFs: null, tmp: null,
+      hb: null, colIx: null, colFx: null, rowIy: null, rowFy: null,
+      sHm: null, sN1: null, sTo: null, sMul: null, sAdd: null, sCe: null, sCc: null, sRg: null, sGl: null,
+      texS: null, texF: null, imgS: null, imgF: null, d32S: null, d32F: null,
+      Q: null, Qc: null, qx0: 0, qy0: 0, qw: 0, qh: 0,
+      shC: null, sx0: 0, sy0: 0, sw: 0, sh: 0, shAcc: null, shTmp: null, shImg: null,
+      cells: 0, tw: 0, th: 0, hasFlap: false, maxLift: 0,
+      bDx: null, bDy: null, bN: null, bF: null, bL: null, bM: null, bTx: null, bTy: null,
+      pM: null, pT: null, pN: null, pL: null, pK: null, pF: null,
+      fS0: null, fS1: null, fS2: null, onWall: null, lox: 0, loy: 0
+    };
+  }
+  function lightDirLocal(p, out) {
+    var cxw, cyw;
+    var cell = p.cell || 4;
+    cxw = p.ox + p.gw * cell / 2; cyw = p.oy + p.gh * cell / 2;
+    var ang = p.state === 'wall' ? 0 : (p.angle || 0);
+    if (ang) {
+      var c0 = Math.cos(ang), s0 = Math.sin(ang);
+      var rx = cxw - p.px, ry = cyw - p.py;
+      cxw = p.px + rx * c0 - ry * s0; cyw = p.py + rx * s0 + ry * c0;
+    }
+    var lx = LED_X - cxw, ly = LED_Y - cyw;
+    var l = Math.sqrt(lx * lx + ly * ly) || 1;
+    lx /= l; ly /= l;
+    if (ang) {
+      var c1 = Math.cos(-ang), s1 = Math.sin(-ang);
+      var tx = lx * c1 - ly * s1; ly = lx * s1 + ly * c1; lx = tx;
+    }
+    out[0] = lx; out[1] = ly; out[2] = cxw; out[3] = cyw;
+  }
+
+  var _col = [0, 0, 0], _ld = [0, 0, 0, 0], _sh3 = [1, 1, 1];
+
+  function rebuild(p, e) {
+    var gw = p.gw, gh = p.gh, m = MPAD, W = gw + 2 * m, H = gh + 2 * m, N = W * H;
+    var P = e.P, cell = p.cell || 4;
+    var ty = typeOf(p.type);
+    if (!e.fM || e.fM.length !== N) {
+      e.fM = new Float32Array(N); e.fA = new Float32Array(N); e.fT = new Float32Array(N);
+      e.fN = new Float32Array(N); e.fL = new Float32Array(N); e.fK = new Float32Array(N);
+      e.fF = new Float32Array(N); e.tmp = new Float32Array(N);
+    }
+    var fM = e.fM, fA = e.fA, fT = e.fT, fN = e.fN, fL = e.fL, fK = e.fK, fF = e.fF, tmp = e.tmp;
+    fM.fill(0); fT.fill(0); fN.fill(0); fL.fill(0); fK.fill(0); fF.fill(0);
+    var mask = p.mask, thick = p.thick, tone = p.tone, lift = p.lift, hooked = p.hooked, crack = p.crack, dx = p.dx, dy = p.dy;
+    var hasFlap = false, maxLift = 0, cells = 0;
+    var i, j, q, kk;
+    var NC0 = gw * gh;
+    var full = !e.pM || e.pM.length !== NC0 || e.state !== p.state;
+    if (!e.pM || e.pM.length !== NC0) { e.pM = new Uint8Array(NC0); e.pT = new Float32Array(NC0); e.pN = new Float32Array(NC0); e.pL = new Float32Array(NC0); e.pK = new Float32Array(NC0); e.pF = new Uint8Array(NC0); }
+    var pM = e.pM, pT = e.pT, pN = e.pN, pL = e.pL, pK = e.pK, pF = e.pF;
+    var dmi = 1e9, dma = -1, dmj = 1e9, dmb = -1;
+    for (j = 0; j < gh; j++) {
+      for (i = 0; i < gw; i++) {
+        kk = j * gw + i;
+        if (!mask[kk]) {
+          if (pM[kk]) { pM[kk] = 0; if (i < dmi) dmi = i; if (i > dma) dma = i; if (j < dmj) dmj = j; if (j > dmb) dmb = j; }
+          continue;
+        }
+        q = (j + m) * W + i + m;
+        cells++;
+        fM[q] = 1;
+        fT[q] = thick ? thick[kk] : 0.5;
+        fN[q] = tone ? tone[kk] : 0.5;
+        var lf = lift ? lift[kk] : 0;
+        var hk = hooked ? hooked[kk] : 0;
+        if (hk && lf < 0.85) lf = 0.85;
+        fL[q] = lf;
+        if (lf > maxLift) maxLift = lf;
+        fK[q] = crack ? crack[kk] : 0;
+        var ddx = dx ? dx[kk] : 0, ddy = dy ? dy[kk] : 0;
+        var fl = (hk || ddx * ddx + ddy * ddy > 0.04) ? 1 : 0;
+        if (fl) { fF[q] = 1; hasFlap = true; }
+        if (!pM[kk] || pT[kk] !== fT[q] || pN[kk] !== fN[q] || pL[kk] !== lf || pK[kk] !== fK[q] || pF[kk] !== fl) {
+          pM[kk] = 1; pT[kk] = fT[q]; pN[kk] = fN[q]; pL[kk] = lf; pK[kk] = fK[q]; pF[kk] = fl;
+          if (i < dmi) dmi = i; if (i > dma) dma = i; if (j < dmj) dmj = j; if (j > dmb) dmb = j;
+        }
+      }
+    }
+    if (hasFlap !== e.hasFlap) full = true;
+    e.cells = cells;
+    dilate(fN, fM, W, H, tmp); dilate(fL, fM, W, H, tmp); dilate(fK, fM, W, H, tmp);
+    if (p.type === 'sheet' || p.type === 'soft') { boxR2(fM, fA, W, H, tmp); boxR2(fA, fA, W, H, tmp); }
+    else { blur121(fM, fA, W, H, tmp); blur121(fA, fA, W, H, tmp); blur121(fA, fA, W, H, tmp); blur121(fA, fA, W, H, tmp); }
+    blur121(fT, fT, W, H, tmp); blur121(fT, fT, W, H, tmp);
+    if (!e.fS0 || e.fS0.length !== N) { e.fS0 = new Float32Array(N); e.fS1 = new Float32Array(N); e.fS2 = new Float32Array(N); }
+    var fS0 = e.fS0, fS1 = e.fS1, fS2 = e.fS2;
+    var onWall = p.state === 'wall' || p.state === 'falling';
+    var _o3 = _sh3;
+    for (j = 0; j < H; j++) for (i = 0; i < W; i++) {
+      q = j * W + i;
+      if (onWall) {
+        shadeSample(p.ox + (i - m + 0.5) * cell, p.oy + (j - m + 0.5) * cell, _o3);
+        fS0[q] = _o3[0]; fS1[q] = _o3[1]; fS2[q] = _o3[2];
+      } else { fS0[q] = 0.86; fS1[q] = 0.82; fS2[q] = 0.78; }
+    }
+    if (onWall !== e.onWall || p.ox !== e.lox || p.oy !== e.loy) full = true;
+    e.lox = p.ox; e.loy = p.oy;
+    e.onWall = onWall;
+    var fFs = fF;
+    if (hasFlap) { if (!e.fFs || e.fFs.length !== N) e.fFs = new Float32Array(N); fFs = e.fFs; fFs.set(fF); }
+
+    var tw = W * P, th = H * P, NP = tw * th;
+    if (!e.hb || e.hb.length !== NP) full = true;
+    var X0 = 0, X1 = tw, Y0 = 0, Y1 = th;
+    if (!full) {
+      if (dma < 0) { X1 = 0; Y1 = 0; }
+      else {
+        X0 = Math.max(0, (dmi + m - 3) * P); X1 = Math.min(tw, (dma + m + 4) * P);
+        Y0 = Math.max(0, (dmj + m - 3) * P); Y1 = Math.min(th, (dmb + m + 4) * P);
+      }
+    }
+    if (!e.hb || e.hb.length !== NP) {
+      e.hb = new Float32Array(NP);
+      buildStatic(e, p, ty, tw, th, P);
+      e.colIx = new Int32Array(tw); e.colFx = new Float32Array(tw);
+      e.rowIy = new Int32Array(th); e.rowFy = new Float32Array(th);
+      for (var xx = 0; xx < tw; xx++) { var g = (xx + 0.5) / P - 0.5; var ig = Math.floor(g); if (ig < 0) ig = 0; if (ig > W - 2) ig = W - 2; e.colIx[xx] = ig; e.colFx[xx] = Math.min(1, Math.max(0, g - ig)); }
+      for (var yy = 0; yy < th; yy++) { var g2 = (yy + 0.5) / P - 0.5; var ig2 = Math.floor(g2); if (ig2 < 0) ig2 = 0; if (ig2 > H - 2) ig2 = H - 2; e.rowIy[yy] = ig2; e.rowFy[yy] = Math.min(1, Math.max(0, g2 - ig2)); }
+      e.texS = null; e.texF = null; e.imgS = null; e.imgF = null;
+    }
+    var hb = e.hb, colIx = e.colIx, colFx = e.colFx, rowIy = e.rowIy, rowFy = e.rowFy;
+    var sHm = e.sHm, sN1 = e.sN1, sTo = e.sTo, sMul = e.sMul, sAdd = e.sAdd, sCe = e.sCe, sCc = e.sCc, sRg = e.sRg;
+    var type = p.type, isCrust = type === 'crust';
+    var hs = ty.hs;
+    var x, y, pi;
+    var crackH = isCrust ? 0.35 : 0.25;
+
+    for (y = Y0; y < Y1; y++) {
+      var iy = rowIy[y], fy = rowFy[y];
+      var rb = iy * W;
+      for (x = X0; x < X1; x++) {
+        pi = y * tw + x;
+        var fx = colFx[x];
+        var b0 = rb + colIx[x];
+        var w00 = (1 - fx) * (1 - fy), w10 = fx * (1 - fy), w01 = (1 - fx) * fy, w11 = fx * fy;
+        var A = fA[b0] * w00 + fA[b0 + 1] * w10 + fA[b0 + W] * w01 + fA[b0 + W + 1] * w11;
+        if (A < 0.12) { hb[pi] = 0; continue; }
+        var T = fT[b0] * w00 + fT[b0 + 1] * w10 + fT[b0 + W] * w01 + fT[b0 + W + 1] * w11;
+        var sa = (A - 0.2) / 0.7; sa = sa <= 0 ? 0 : sa >= 1 ? 1 : sa * sa * (3 - 2 * sa);
+        var h = T * hs * sa + sHm[pi];
+        if (isCrust) h += 0.025 * Math.sin(T * 16 + sRg[pi]);
+        var ce = sCe[pi];
+        if (ce > 0.01) {
+          var K = fK[b0] * w00 + fK[b0 + 1] * w10 + fK[b0 + W] * w01 + fK[b0 + W + 1] * w11;
+          if (K > 0.02) h -= crackH * K * ce;
+        }
+        hb[pi] = h;
+      }
+    }
+
+    if (!e.imgS) { e.texS = newCanvas(tw, th); e.imgS = e.texS.getContext('2d').createImageData(tw, th); }
+    if (hasFlap && !e.imgF) { e.texF = newCanvas(tw, th); e.imgF = e.texF.getContext('2d').createImageData(tw, th); }
+    if (!e.d32S || e.d32S.buffer !== e.imgS.data.buffer) e.d32S = new Uint32Array(e.imgS.data.buffer, e.imgS.data.byteOffset, tw * th);
+    if (hasFlap && (!e.d32F || e.d32F.buffer !== e.imgF.data.buffer)) e.d32F = new Uint32Array(e.imgF.data.buffer, e.imgF.data.byteOffset, tw * th);
+    var dS = e.d32S, dF = hasFlap ? e.d32F : dS;
+    lightDirLocal(p, _ld);
+    var Lx = _ld[0] * 0.55, Ly = _ld[1] * 0.55, Lz = 0.835;
+    var Hx = Lx, Hy = Ly, Hz = Lz + 1, Hi = 1 / Math.sqrt(Hx * Hx + Hy * Hy + Hz * Hz);
+    Hx *= Hi; Hy *= Hi; Hz *= Hi;
+    var Gn = ty.G * P * 0.5;    
+    var pal = ty.pal, edgeT = ty.edge, sheen = ty.sheen, film = ty.film, gain = ty.gain || 1;
+    var lut = specLut(ty);
+    var tc0 = ty.thin[0], tc1 = ty.thin[1], tc2 = ty.thin[2];
+    var uc0 = ty.under[0], uc1 = ty.under[1], uc2 = ty.under[2];
+    var p00 = pal[0][0], p01 = pal[0][1], p02 = pal[0][2], p10 = pal[1][0], p11 = pal[1][1], p12 = pal[1][2], p20 = pal[2][0], p21 = pal[2][1], p22 = pal[2][2];
+    var isSheet = type === 'sheet', isSoft = type === 'soft';
+    var onW = onWall ? 1 : 0;
+    var sGl = e.sGl;
+    for (y = Y0; y < Y1; y++) {
+      var iy2 = rowIy[y], fy2 = rowFy[y], rb2 = iy2 * W;
+      for (x = X0; x < X1; x++) {
+        pi = y * tw + x;
+        var fx2 = colFx[x];
+        var c0 = rb2 + colIx[x];
+        var v00 = (1 - fx2) * (1 - fy2), v10 = fx2 * (1 - fy2), v01 = (1 - fx2) * fy2, v11 = fx2 * fy2;
+        var A2 = fA[c0] * v00 + fA[c0 + 1] * v10 + fA[c0 + W] * v01 + fA[c0 + W + 1] * v11;
+        if (A2 < 0.12) { dS[pi] = 0; dF[pi] = 0; continue; }
+        var ea = (A2 + sN1[pi] - 0.36) / 0.18;
+        if (ea <= 0.01) { dS[pi] = 0; dF[pi] = 0; continue; }
+        var al = ea >= 1 ? 1 : ea * ea * (3 - 2 * ea);
+        var it = (A2 - 0.5) / 0.45; var interior = it <= 0 ? 0 : it >= 1 ? 1 : it * it * (3 - 2 * it);
+        var Tn = fN[c0] * v00 + fN[c0 + 1] * v10 + fN[c0 + W] * v01 + fN[c0 + W + 1] * v11;
+        var Lf = fL[c0] * v00 + fL[c0 + 1] * v10 + fL[c0 + W] * v01 + fL[c0 + W + 1] * v11;
+        var Tt = fT[c0] * v00 + fT[c0 + 1] * v10 + fT[c0 + W] * v01 + fT[c0 + W + 1] * v11;
+        var tw0 = Tt * interior; var tt = (tw0 - 0.04) / 0.62; tt = tt <= 0 ? 0 : tt >= 1 ? 1 : tt * tt * (3 - 2 * tt);
+        var op = al * (edgeT + (1 - edgeT) * interior) * (1 - film * (1 - tt));
+        var tone2 = Tn + sTo[pi];
+        if (isCrust) tone2 += 0.12 * Math.sin(Tt * 16 + sRg[pi]);
+        var R, G, B;
+        if (tone2 < 0.5) { var f0 = tone2 < 0 ? 0 : tone2 * 2; R = p00 + (p10 - p00) * f0; G = p01 + (p11 - p01) * f0; B = p02 + (p12 - p02) * f0; }
+        else { var f1 = tone2 > 1 ? 1 : (tone2 - 0.5) * 2; R = p10 + (p20 - p10) * f1; G = p11 + (p21 - p11) * f1; B = p12 + (p22 - p12) * f1; }
+        var tf = 0.45 * (1 - tt);
+        R += (tc0 - R) * tf; G += (tc1 - G) * tf; B += (tc2 - B) * tf;
+        var ab = (1.04 - 0.14 * Tt) * sMul[pi] * gain;
+        R *= ab; G *= ab; B *= ab;
+        var ad = sAdd[pi]; R += ad; G += ad * 0.97; B += ad * 0.88;
+        var ni2 = 1 - interior;
+        var gl = sGl[pi];
+        if (isCrust) { var dk = 0.74 + 0.26 * interior; R *= dk; G *= dk; B *= dk; }
+        else if (isSheet) { var rimS = ni2 * al; var rb = 1 + 0.1 * rimS; R *= rb; G *= rb; B *= rb; gl *= 1 + 0.9 * rimS; }
+        else if (isSoft) { var sb = 1 + 0.08 * ni2; R *= sb; G *= sb; B *= sb; }
+        var cc = sCc[pi];
+        if (cc > 0.01) {
+          var Kc = fK[c0] * v00 + fK[c0 + 1] * v10 + fK[c0 + W] * v01 + fK[c0 + W + 1] * v11;
+          if (Kc > 0.02) { var cd = 1 - 0.72 * Kc * cc; R *= cd; G *= cd * 0.97; B *= cd * 0.95; }
+        }
+        var xl = x > 0 ? pi - 1 : pi, xr = x < tw - 1 ? pi + 1 : pi;
+        var yu = y > 0 ? pi - tw : pi, yd = y < th - 1 ? pi + tw : pi;
+        var nx = -(hb[xr] - hb[xl]) * Gn, ny = -(hb[yd] - hb[yu]) * Gn;
+        var ni = 1 / Math.sqrt(nx * nx + ny * ny + 1);
+        var ndl = (nx * Lx + ny * Ly + Lz) * ni;
+        var dif = 0.32 + 0.8 * (ndl > 0 ? ndl : 0);
+        var ndh = (nx * Hx + ny * Hy + Hz) * ni;
+        var sp = 0;
+        if (ndh > 0) sp = lut[(ndh * 255) | 0] * gl + sheen * ndh * ndh;
+        var rr = (A2 - 0.45) / 0.35; rr = rr <= 0 ? 0 : rr >= 1 ? 1 : rr * rr * (3 - 2 * rr);
+        var rimL = Lf * (1 - rr) * al;
+        var uw = 0.45 * rimL;
+        R += (uc0 - R) * uw; G += (uc1 - G) * uw; B += (uc2 - B) * uw;
+        sp *= 1 - 0.5 * uw;
+        var bright = (1 + 0.06 * Lf * onW) * (1 + 0.12 * rimL);
+        R *= dif * bright; G *= dif * bright; B *= dif * bright;
+        var aOut = op * 255;
+        var lk = 0.3 * Lf * onW;
+        var s0 = fS0[c0] * v00 + fS0[c0 + 1] * v10 + fS0[c0 + W] * v01 + fS0[c0 + W + 1] * v11;
+        var s1 = fS1[c0] * v00 + fS1[c0 + 1] * v10 + fS1[c0 + W] * v01 + fS1[c0 + W + 1] * v11;
+        var s2 = fS2[c0] * v00 + fS2[c0 + 1] * v10 + fS2[c0 + W] * v01 + fS2[c0 + W + 1] * v11;
+        var m0 = s0 + (1 - s0) * lk, mr = s0 > 0.01 ? m0 / s0 : 1;  
+        R *= m0; G *= s1 * mr; B *= s2 * mr;
+        var mx = R > G ? (R > B ? R : B) : (G > B ? G : B);
+        if (mx > 205) { var sc = (205 + 46 * (1 - Math.exp(-(mx - 205) / 46))) / mx; R *= sc; G *= sc; B *= sc; }
+        var spw = sp * m0;
+        R += spw * 250; G += spw * 242; B += spw * 226;
+        R = R < 0 ? 0 : R > 255 ? 255 : R; G = G < 0 ? 0 : G > 255 ? 255 : G; B = B < 0 ? 0 : B > 255 ? 255 : B;
+        var rgb = (R | 0) | ((G | 0) << 8) | ((B | 0) << 16);
+        if (hasFlap) {
+          var F = fFs[c0] * v00 + fFs[c0 + 1] * v10 + fFs[c0 + W] * v01 + fFs[c0 + W + 1] * v11 + sN1[pi] * 1.4;
+          var fa = (F - 0.12) / 0.33; fa = fa <= 0 ? 0 : fa >= 1 ? 1 : fa * fa * (3 - 2 * fa);
+          var fs = (F - 0.55) / 0.35; fs = fs <= 0 ? 0 : fs >= 1 ? 1 : fs * fs * (3 - 2 * fs);
+          dS[pi] = (rgb | (((aOut * (1 - fs)) | 0) << 24)) >>> 0;
+          var aF = 255 * (al < 1 ? al : 1) * (0.25 + 0.75 * (op > 0.0 ? Math.min(1, op * 1.6) : 0));
+          var kmix = (1 - (op < 1 ? op : 1)) * 0.55;
+          if (kmix > 0.01) {
+            R += (214 * s0 - R) * kmix; G += (138 * s1 - G) * kmix; B += (112 * s2 - B) * kmix;
+            rgb = (R | 0) | ((G | 0) << 8) | ((B | 0) << 16);
+          }
+          var fr = fa * (1 - fs) * Lf;
+          if (fr > 0.02) {
+            var bf = 1 + 0.14 * fr;
+            var R2 = R * bf, G2 = G * bf, B2 = B * bf;
+            R2 = R2 > 255 ? 255 : R2; G2 = G2 > 255 ? 255 : G2; B2 = B2 > 255 ? 255 : B2;
+            dF[pi] = ((R2 | 0) | ((G2 | 0) << 8) | ((B2 | 0) << 16) | (((aF * fa) | 0) << 24)) >>> 0;
+          } else dF[pi] = (rgb | (((aF * fa) | 0) << 24)) >>> 0;
+        } else {
+          dS[pi] = (rgb | ((aOut | 0) << 24)) >>> 0;
+        }
+      }
+    }
+    if (X1 > X0 && Y1 > Y0) {
+      if (full) {
+        e.texS.getContext('2d').putImageData(e.imgS, 0, 0);
+        if (hasFlap) e.texF.getContext('2d').putImageData(e.imgF, 0, 0);
+      } else {
+        e.texS.getContext('2d').putImageData(e.imgS, 0, 0, X0, Y0, X1 - X0, Y1 - Y0);
+        if (hasFlap) e.texF.getContext('2d').putImageData(e.imgF, 0, 0, X0, Y0, X1 - X0, Y1 - Y0);
+      }
+    }
+    e.tw = tw; e.th = th; e.hasFlap = hasFlap; e.maxLift = maxLift;
+
+    if (!hasFlap) {
+      e.Q = e.texS; e.qx0 = -m; e.qy0 = -m; e.qw = W; e.qh = H;
+    } else {
+      var bx0 = -m, by0 = -m, bx1 = gw + m, by1 = gh + m;
+      for (j = 0; j < gh; j++) for (i = 0; i < gw; i++) {
+        kk = j * gw + i;
+        if (!mask[kk] || !fF[(j + m) * W + i + m]) continue;
+        var px0 = i + 0.5 + (dx ? dx[kk] : 0) / cell, py0 = j + 0.5 + (dy ? dy[kk] : 0) / cell;
+        if (px0 - 2 < bx0) bx0 = px0 - 2; if (px0 + 2 > bx1) bx1 = px0 + 2;
+        if (py0 - 2 < by0) by0 = py0 - 2; if (py0 + 2 > by1) by1 = py0 + 2;
+      }
+      bx0 = Math.floor(bx0); by0 = Math.floor(by0); bx1 = Math.ceil(bx1); by1 = Math.ceil(by1);
+      var qw = bx1 - bx0, qh = by1 - by0;
+      var qpw = qw * P, qph = qh * P;
+      if (!e.Qc || e.Qc.width < qpw || e.Qc.height < qph) e.Qc = newCanvas(Math.ceil(qpw * 1.3 / 16) * 16 + 16, Math.ceil(qph * 1.3 / 16) * 16 + 16);
+      var Q = e.Qc, qc = Q.getContext('2d');
+      qc.setTransform(1, 0, 0, 1, 0, 0);
+      qc.clearRect(0, 0, Q.width, Q.height);
+      qc.imageSmoothingEnabled = true;
+      qc.drawImage(e.texS, (-m - bx0) * P, (-m - by0) * P);
+      var nFlap = 0;
+      for (q = 0; q < N; q++) if (fF[q]) nFlap++;
+      var BS = nFlap > 90 ? 2 : 1;
+      var nbx = Math.ceil(gw / BS), nby = Math.ceil(gh / BS), NB = nbx * nby;
+      if (!e.bDx || e.bDx.length < NB) { e.bDx = new Float32Array(NB); e.bDy = new Float32Array(NB); e.bN = new Float32Array(NB); e.bF = new Uint8Array(NB); e.bL = new Float32Array(NB); e.bM = new Uint8Array(NB); }
+      var bDx = e.bDx, bDy = e.bDy, bN = e.bN, bF = e.bF, bL = e.bL, bM = e.bM;
+      for (q = 0; q < NB; q++) { bDx[q] = 0; bDy[q] = 0; bN[q] = 0; bF[q] = 0; bL[q] = 0; bM[q] = 0; }
+      for (j = 0; j < gh; j++) for (i = 0; i < gw; i++) {
+        kk = j * gw + i;
+        if (!mask[kk]) continue;
+        var bq = ((j / BS) | 0) * nbx + ((i / BS) | 0);
+        bM[bq] = 1;
+        if (!fF[(j + m) * W + i + m]) continue;
+        bF[bq] = 1; bN[bq]++;
+        bDx[bq] += dx ? dx[kk] : 0; bDy[bq] += dy ? dy[kk] : 0;
+        var lf2 = lift ? lift[kk] : 0; if (lf2 > bL[bq]) bL[bq] = lf2;
+      }
+      var list = [];
+      for (q = 0; q < NB; q++) {
+        if (bN[q]) { bDx[q] /= bN[q] * cell; bDy[q] /= bN[q] * cell; }
+        if (bF[q]) list.push(q);
+      }
+      if (!e.bTx || e.bTx.length < NB) { e.bTx = new Float32Array(NB); e.bTy = new Float32Array(NB); }
+      var bTx = e.bTx, bTy = e.bTy;
+      for (var sp2 = 0; sp2 < 2; sp2++) {
+        for (q = 0; q < NB; q++) {
+          if (!bF[q]) continue;
+          var qi = q % nbx, qj = (q / nbx) | 0, sx2 = bDx[q] * 2, sy2 = bDy[q] * 2, sn = 2;
+          if (qi > 0 && bF[q - 1]) { sx2 += bDx[q - 1]; sy2 += bDy[q - 1]; sn++; }
+          if (qi < nbx - 1 && bF[q + 1]) { sx2 += bDx[q + 1]; sy2 += bDy[q + 1]; sn++; }
+          if (qj > 0 && bF[q - nbx]) { sx2 += bDx[q - nbx]; sy2 += bDy[q - nbx]; sn++; }
+          if (qj < nby - 1 && bF[q + nbx]) { sx2 += bDx[q + nbx]; sy2 += bDy[q + nbx]; sn++; }
+          bTx[q] = sx2 / sn; bTy[q] = sy2 / sn;
+        }
+        for (q = 0; q < NB; q++) if (bF[q]) { bDx[q] = bTx[q]; bDy[q] = bTy[q]; }
+      }
+      list.sort(function (a, b) { return bL[a] - bL[b]; });
+      var sw = (BS + 1.1) * P, swE = (BS + 3.2) * P;
+      for (var li = 0; li < list.length; li++) {
+        var bq2 = list[li], bi = bq2 % nbx, bj = (bq2 / nbx) | 0;
+        var rcx = bi * BS + BS / 2, rcy = bj * BS + BS / 2;    
+        var cxp = rcx + bDx[bq2], cyp = rcy + bDy[bq2];
+        var ax = blockAxis(bDx, bDy, bM, nbx, nby, bi, bj, 1, 0, BS), ay = blockAxis(bDx, bDy, bM, nbx, nby, bi, bj, 0, 1, BS);
+        var det = ax[0] * ay[1] - ax[1] * ay[0];
+        if (det < 0.2 && det > -0.2) {
+          var al2 = Math.sqrt(ax[0] * ax[0] + ax[1] * ax[1]) || 1, sg2 = det < 0 ? -1 : 1;
+          var pxv = -ax[1] / al2 * 0.4 * sg2, pyv = ax[0] / al2 * 0.4 * sg2;
+          var wq = (0.2 - Math.abs(det)) / 0.2;
+          ay[0] += (pxv - ay[0]) * wq; ay[1] += (pyv - ay[1]) * wq;
+        }
+        qc.setTransform(ax[0], ax[1], ay[0], ay[1], (cxp - bx0) * P, (cyp - by0) * P);
+        var edgeB = (bi === 0 || !bF[bq2 - 1]) || (bi === nbx - 1 || !bF[bq2 + 1]) || (bj === 0 || !bF[bq2 - nbx]) || (bj === nby - 1 || !bF[bq2 + nbx]);
+        var ww = edgeB ? swE : sw;
+        qc.drawImage(e.texF, (rcx + m) * P - ww / 2, (rcy + m) * P - ww / 2, ww, ww, -ww / 2, -ww / 2, ww, ww);
+      }
+      qc.setTransform(1, 0, 0, 1, 0, 0);
+      e.Q = Q; e.qx0 = bx0; e.qy0 = by0; e.qw = qw; e.qh = qh;
+    }
+    buildShadow(p, e, _ld);
+  }
+
+  var _ax = [0, 0], _ay = [0, 0];
+  function blockAxis(bDx, bDy, bM, nbx, nby, bi, bj, di, dj, BS) {
+    var out = di ? _ax : _ay;
+    var ip = bi + di, jp = bj + dj, im = bi - di, jm = bj - dj;
+    var vp = ip >= 0 && jp >= 0 && ip < nbx && jp < nby && bM[jp * nbx + ip];
+    var vm = im >= 0 && jm >= 0 && im < nbx && jm < nby && bM[jm * nbx + im];
+    var c = bj * nbx + bi, ddx = 0, ddy = 0;
+    if (vp && vm) { ddx = (bDx[jp * nbx + ip] - bDx[jm * nbx + im]) / (2 * BS); ddy = (bDy[jp * nbx + ip] - bDy[jm * nbx + im]) / (2 * BS); }
+    else if (vp) { ddx = (bDx[jp * nbx + ip] - bDx[c]) / BS; ddy = (bDy[jp * nbx + ip] - bDy[c]) / BS; }
+    else if (vm) { ddx = (bDx[c] - bDx[jm * nbx + im]) / BS; ddy = (bDy[c] - bDy[jm * nbx + im]) / BS; }
+    out[0] = di + ddx; out[1] = dj + ddy;
+    var l = Math.sqrt(out[0] * out[0] + out[1] * out[1]);
+    if (l < 0.4) { if (l > 1e-4) { out[0] *= 0.4 / l; out[1] *= 0.4 / l; } else { out[0] = di * 0.4; out[1] = dj * 0.4; } }
+    else if (l > 3.5) { out[0] *= 3.5 / l; out[1] *= 3.5 / l; }
+    return out;
+  }
+  function cellPos(p, i, j, cell, out) {
+    var kk = j * p.gw + i;
+    out[0] = i + 0.5 + (p.dx ? p.dx[kk] : 0) / cell;
+    out[1] = j + 0.5 + (p.dy ? p.dy[kk] : 0) / cell;
+  }
+  function validCell(p, i, j) { return i >= 0 && j >= 0 && i < p.gw && j < p.gh && p.mask[j * p.gw + i]; }
+  var _pa = [0, 0], _pb = [0, 0];
+  function axisVec(p, i, j, di, dj, cell) {
+    var out = di ? _ax : _ay;
+    var vp = validCell(p, i + di, j + dj), vm = validCell(p, i - di, j - dj);
+    if (vp && vm) {
+      cellPos(p, i + di, j + dj, cell, _pa); cellPos(p, i - di, j - dj, cell, _pb);
+      out[0] = (_pa[0] - _pb[0]) * 0.5; out[1] = (_pa[1] - _pb[1]) * 0.5;
+    } else if (vp) {
+      cellPos(p, i + di, j + dj, cell, _pa); cellPos(p, i, j, cell, _pb);
+      out[0] = _pa[0] - _pb[0]; out[1] = _pa[1] - _pb[1];
+    } else if (vm) {
+      cellPos(p, i, j, cell, _pa); cellPos(p, i - di, j - dj, cell, _pb);
+      out[0] = _pa[0] - _pb[0]; out[1] = _pa[1] - _pb[1];
+    } else { out[0] = di; out[1] = dj; }
+    var l = Math.sqrt(out[0] * out[0] + out[1] * out[1]);
+    if (l < 0.4) { var f = l > 1e-4 ? 0.4 / l : 0; if (f) { out[0] *= f; out[1] *= f; } else { out[0] = di * 0.4; out[1] = dj * 0.4; } }
+    else if (l > 3.5) { out[0] *= 3.5 / l; out[1] *= 3.5 / l; }
+    return out;
+  }
+
+  function dilate(f, msk, W, H, tmp) {
+    tmp.set(f);
+    for (var j = 0; j < H; j++) for (var i = 0; i < W; i++) {
+      var q = j * W + i;
+      if (msk[q]) continue;
+      var s = 0, n = 0;
+      for (var dj = -1; dj <= 1; dj++) for (var di = -1; di <= 1; di++) {
+        var ii = i + di, jj = j + dj;
+        if (ii < 0 || jj < 0 || ii >= W || jj >= H) continue;
+        var qq = jj * W + ii;
+        if (msk[qq]) { s += f[qq]; n++; }
+      }
+      if (n) tmp[q] = s / n;
+    }
+    f.set(tmp);
+  }
+  function boxR2(src, dst, W, H, tmp) {
+    var i, j, q, s, a;
+    for (j = 0; j < H; j++) {
+      var row = j * W;
+      for (i = 0; i < W; i++) {
+        s = 0;
+        for (a = -2; a <= 2; a++) { var ii = i + a; if (ii >= 0 && ii < W) s += src[row + ii]; }
+        tmp[row + i] = s * 0.2;
+      }
+    }
+    for (j = 0; j < H; j++) for (i = 0; i < W; i++) {
+      s = 0;
+      for (a = -2; a <= 2; a++) { var jj = j + a; if (jj >= 0 && jj < H) s += tmp[jj * W + i]; }
+      dst[j * W + i] = s * 0.2;
+    }
+  }
+  function blur121(src, dst, W, H, tmp) {
+    var i, j;
+    for (j = 0; j < H; j++) for (i = 0; i < W; i++) {
+      var q = j * W + i;
+      var l = i > 0 ? src[q - 1] : 0, r = i < W - 1 ? src[q + 1] : 0;
+      tmp[q] = (l + 2 * src[q] + r) * 0.25;
+    }
+    for (j = 0; j < H; j++) for (i = 0; i < W; i++) {
+      var q2 = j * W + i;
+      var u = j > 0 ? tmp[q2 - W] : 0, d = j < H - 1 ? tmp[q2 + W] : 0;
+      dst[q2] = (u + 2 * tmp[q2] + d) * 0.25;
+    }
+  }
+
+  function fbm(u, v, o) {
+    return 0.55 * vn(PT, u + o, v, 255) + 0.3 * vn(PT, u * 2.03 + 17.3, v * 2.03 + o, 255) + 0.15 * vn(PT, u * 4.1 + o, v * 4.1 + 51.7, 255);
+  }
+  function buildStatic(e, p, ty, tw, th, P) {
+    var NP = tw * th;
+    var sHm = e.sHm = new Float32Array(NP), sN1 = e.sN1 = new Float32Array(NP), sTo = e.sTo = new Float32Array(NP);
+    var sMul = e.sMul = new Float32Array(NP), sAdd = e.sAdd = new Float32Array(NP), sCe = e.sCe = new Float32Array(NP);
+    var sCc = e.sCc = new Float32Array(NP), sRg = e.sRg = new Float32Array(NP), sGl = e.sGl = new Float32Array(NP);
+    var vs = ty.vs, sd = (p.id * 131 + 17) | 0, type = p.type;
+    var so = (p.id * 37.13) % 200 + 20;
+    var flakes = type === 'dry' || type === 'flaky' || type === 'crust';
+    for (var y = 0; y < th; y++) {
+      var gy = (y + 0.5) / P;
+      for (var x = 0; x < tw; x++) {
+        var gx = (x + 0.5) / P;
+        var pi = y * tw + x;
+        var wu = gx + 2.2 * (vn(PT, gx * 0.16 + so, gy * 0.16 + 7, 255) - 0.5);
+        var wv = gy + 2.2 * (vn(PT, gx * 0.16 + 40, gy * 0.16 + so, 255) - 0.5);
+        var low = fbm(wu * 0.22, wv * 0.22, so);
+        sN1[pi] = (vn(PT, wu * 0.33 + so, wv * 0.33 + 60, 255) - 0.5) * 0.2 + (vn(PT, wu * 0.9 + 9, wv * 0.9 + so, 255) - 0.5) * 0.05;
+        sTo[pi] = (low - 0.5) * 0.36;
+        sMul[pi] = 1; sAdd[pi] = 0; sGl[pi] = 1; sCe[pi] = 0; sCc[pi] = 0; sRg[pi] = 0;
+        var ed = 9, id = 0.5, tilt = 0;
+        if (flakes) {
+          var vx = wu / vs, vy = wv / vs, cx = Math.floor(vx), cy = Math.floor(vy);
+          var f1 = 1e9, f2 = 1e9, sx = 0, sy = 0, sid = 0;
+          for (var dj = -1; dj <= 1; dj++) for (var di = -1; di <= 1; di++) {
+            var ix = cx + di, iy = cy + dj;
+            var fx = ix + 0.05 + 0.9 * hash2(ix, iy, sd), fy = iy + 0.05 + 0.9 * hash2(ix, iy, sd + 1);
+            var ddx = vx - fx, ddy = vy - fy, dd = ddx * ddx + ddy * ddy;
+            if (dd < f1) { f2 = f1; f1 = dd; sx = ddx; sy = ddy; sid = hash2(ix, iy, sd + 2); }
+            else if (dd < f2) f2 = dd;
+          }
+          ed = (Math.sqrt(f2) - Math.sqrt(f1)) * vs;    
+          id = sid;
+          var ta = sid * 6.2832;
+          tilt = (sx * Math.cos(ta) + sy * Math.sin(ta)) * vs;
+        }
+        if (type === 'sheet') {
+          var lv = low * 3.2, fl = Math.floor(lv), fr = lv - fl;
+          var ter = fl + ss(0.55, 1.0, fr);
+          sHm[pi] = 0.003 * ter + 0.05 * (low - 0.5) + 0.012 * (vn(PT, wu * 0.35 + so, wv * 0.35 + 3, 255) - 0.5);
+          sTo[pi] = (low - 0.5) * 0.5 + (hash2(fl, 3, sd) - 0.5) * 0.16;
+          var lip = ss(0.3, 0.9, fr) * (1 - ss(0.9, 1.0, fr));
+          sAdd[pi] = 5 * lip;                        
+          sGl[pi] = 0.6 + 0.9 * ss(0.3, 0.75, vn(PT, wu * 0.25 + 70, wv * 0.25 + so, 255));
+        } else if (type === 'soft') {
+          sHm[pi] = 0.09 * (low - 0.5) + 0.02 * (vn(PT, wu * 0.7 + so, wv * 0.7, 255) - 0.5);
+          sTo[pi] = (low - 0.5) * 0.45;
+          sGl[pi] = 0.7 + 0.6 * ss(0.35, 0.7, vn(PT, wu * 0.3 + 11, wv * 0.3 + so, 255));
+        } else if (type === 'dry') {
+          var gr = vn(PT, wu * 0.8 + so, wv * 0.8 + 31, 255) - 0.5;
+          sHm[pi] = 0.016 * tilt + 0.04 * (id - 0.5) + 0.02 * gr + 0.04 * (low - 0.5) - 0.03 * (1 - ss(0, 0.35, ed));
+          sTo[pi] += (id - 0.5) * 0.22;
+          sMul[pi] = 0.93 + 0.12 * (fbm(wu * 0.5, wv * 0.5, so + 9) - 0.5) * 2;
+          sAdd[pi] = 9 * ss(0.15, 0.35, ed) * (1 - ss(0.35, 0.7, ed)) * id;  
+          sCe[pi] = 1 - ss(0.04, 0.3, ed); sCc[pi] = 1 - ss(0.04, 0.22, ed);
+        } else if (type === 'flaky') {
+          sHm[pi] = 0.018 * tilt + 0.035 * id * ss(0, 0.5, ed) + 0.015 * (low - 0.5);
+          sTo[pi] += (id - 0.5) * 0.35;
+          sAdd[pi] = 14 * (1 - ss(0.05, 0.6, ed)) * (0.35 + 0.65 * id);     
+          sGl[pi] = 0.8 + 0.6 * (1 - ss(0.05, 0.5, ed));
+          sCe[pi] = (1 - ss(0.02, 0.2, ed)) * 0.5; sCc[pi] = (1 - ss(0.02, 0.15, ed)) * 0.5;
+        } else {   // crust
+          sHm[pi] = 0.025 * tilt + 0.05 * (low - 0.5) + 0.012 * (vn(PT, wu * 0.9 + so, wv * 0.9, 255) - 0.5);
+          sRg[pi] = low * 7;
+          sTo[pi] += (id - 0.5) * 0.12;
+          sCe[pi] = 1 - ss(0.03, 0.2, ed); sCc[pi] = 1 - ss(0.03, 0.15, ed);
+          sGl[pi] = 0.7 + 0.6 * ss(0.5, 0.8, low);
+        }
+      }
+    }
+  }
+  var specLuts = {};
+  function specLut(ty) {
+    var key = ty.gloss + '_' + ty.shin;
+    var l = specLuts[key];
+    if (!l) {
+      l = new Float32Array(257);
+      for (var i = 0; i <= 256; i++) l[i] = ty.gloss * Math.pow(i / 255, ty.shin);
+      specLuts[key] = l;
+    }
+    return l;
+  }
+
+  function buildShadow(p, e, ld) {
+    var cell = p.cell || 4, gw = p.gw, gh = p.gh;
+    var air = p.state !== 'wall';
+    var mg = air ? 7 : 6;
+    var x0 = e.qx0 - mg, y0 = e.qy0 - mg, sw = e.qw + 2 * mg, sh = e.qh + 2 * mg;
+    if (!e.shAcc || e.shAcc.length !== sw * sh) { e.shAcc = new Float32Array(sw * sh); e.shTmp = new Float32Array(sw * sh); }
+    var acc = e.shAcc; acc.fill(0);
+    var sdx = -ld[0] * 0.8 + 0.35, sdy = -ld[1] * 0.8 - 0.15;  
+    var mask = p.mask, lift = p.lift, hooked = p.hooked, dx = p.dx, dy = p.dy;
+    var shW = p.type === 'sheet' || p.type === 'flaky' ? 0.6 : p.type === 'soft' ? 0.85 : 0.75;  
+    for (var j = 0; j < gh; j++) for (var i = 0; i < gw; i++) {
+      var kk = j * gw + i;
+      if (!mask[kk]) continue;
+      var lf = lift ? lift[kk] : 0;
+      if (hooked && hooked[kk] && lf < 0.85) lf = 0.85;
+      var off, w;
+      if (air) { off = 0; w = 0.9; }
+      else {
+        off = 0.9 + 2.9 * lf; w = (0.45 + 0.55 * lf) * shW;
+        splat(acc, sw, sh, i + 0.5 + (dx ? dx[kk] : 0) / cell - x0 - 0.5, j + 0.5 + (dy ? dy[kk] : 0) / cell - y0 - 0.5, 0.22 * shW);
+      }
+      var ovx = 0, ovy = 0;
+      if (!air && lf > 0.02) {
+        ovx = i + 0.5 - gw / 2; ovy = j + 0.5 - gh / 2;
+        var ol = Math.sqrt(ovx * ovx + ovy * ovy) || 1;
+        ovx = ovx / ol * lf * 2.4; ovy = ovy / ol * lf * 2.4;
+      }
+      var px = i + 0.5 + (dx ? dx[kk] : 0) / cell + sdx * off + ovx - x0 - 0.5;
+      var py = j + 0.5 + (dy ? dy[kk] : 0) / cell + sdy * off + ovy - y0 - 0.5;
+      var ix = Math.floor(px), iy = Math.floor(py);
+      if (ix < 0 || iy < 0 || ix >= sw - 1 || iy >= sh - 1) continue;
+      var fx = px - ix, fy = py - iy;
+      var b = iy * sw + ix;
+      acc[b] += w * (1 - fx) * (1 - fy); acc[b + 1] += w * fx * (1 - fy);
+      acc[b + sw] += w * (1 - fx) * fy; acc[b + sw + 1] += w * fx * fy;
+    }
+    var tmp = e.shTmp;
+    var passes = air ? 4 : 2;
+    for (var ps = 0; ps < passes; ps++) boxBlur(acc, tmp, sw, sh);
+    var c = (e.shC && e.shC.width >= sw && e.shC.height >= sh) ? e.shC : newCanvas(Math.ceil(sw * 1.3) + 4, Math.ceil(sh * 1.3) + 4);
+    var cx = c.getContext('2d');
+    if (!e.shImg || e.shImg.width !== sw || e.shImg.height !== sh) e.shImg = cx.createImageData(sw, sh);
+    var img = e.shImg, d = img.data;
+    var A0 = air ? 0.38 : 0.62;
+    for (var q = 0; q < sw * sh; q++) {
+      var v = acc[q]; if (v > 1) v = 1;
+      var o = q * 4;
+      d[o] = 38; d[o + 1] = 10; d[o + 2] = 5; d[o + 3] = v * A0 * 255;
+    }
+    cx.putImageData(img, 0, 0);
+    e.shC = c; e.sx0 = x0; e.sy0 = y0; e.sw = sw; e.sh = sh;
+  }
+  function splat(acc, sw, sh, px, py, w) {
+    var ix = Math.floor(px), iy = Math.floor(py);
+    if (ix < 0 || iy < 0 || ix >= sw - 1 || iy >= sh - 1) return;
+    var fx = px - ix, fy = py - iy, b = iy * sw + ix;
+    acc[b] += w * (1 - fx) * (1 - fy); acc[b + 1] += w * fx * (1 - fy);
+    acc[b + sw] += w * (1 - fx) * fy; acc[b + sw + 1] += w * fx * fy;
+  }
+  function boxBlur(a, t, W, H) {
+    var i, j;
+    for (j = 0; j < H; j++) for (i = 0; i < W; i++) {
+      var q = j * W + i;
+      t[q] = ((i > 0 ? a[q - 1] : 0) + a[q] + (i < W - 1 ? a[q + 1] : 0)) / 3;
+    }
+    for (j = 0; j < H; j++) for (i = 0; i < W; i++) {
+      var q2 = j * W + i;
+      a[q2] = ((j > 0 ? t[q2 - W] : 0) + t[q2] + (j < H - 1 ? t[q2 + W] : 0)) / 3;
+    }
+  }
+
+  function pieceTransform(p) {
+    ctx.setTransform(k, 0, 0, k, 0, 0);
+    if (p.state !== 'wall' && p.angle) {
+      ctx.translate(p.px, p.py);
+      ctx.rotate(p.angle);
+      ctx.translate(-p.px, -p.py);
+    }
+  }
+  function drawPieceShadow(p, e, extraX, extraY) {
+    var cell = p.cell || 4;
+    ctx.setTransform(k, 0, 0, k, 0, 0);
+    if (extraX || extraY) ctx.translate(extraX, extraY);
+    if (p.state !== 'wall' && p.angle) {
+      ctx.translate(p.px, p.py); ctx.rotate(p.angle); ctx.translate(-p.px, -p.py);
+    }
+    ctx.drawImage(e.shC, 0, 0, e.sw, e.sh, p.ox + e.sx0 * cell, p.oy + e.sy0 * cell, e.sw * cell, e.sh * cell);
+  }
+  function drawPieceBody(p, e) {
+    var cell = p.cell || 4;
+    pieceTransform(p);
+    var ia = typeOf(p.type).inner;
+    if (ia < 1) ctx.globalAlpha = ia;
+    ctx.drawImage(e.Q, 0, 0, e.qw * e.P, e.qh * e.P, p.ox + e.qx0 * cell, p.oy + e.qy0 * cell, e.qw * cell, e.qh * cell);
+    ctx.globalAlpha = 1;
+  }
+
+  function handleEvents(events) {
+    if (!events) return;
+    for (var i = 0; i < events.length; i++) {
+      var ev = events[i];
+      if (!ev) continue;
+      switch (ev.t) {
+        case 'debris': spawnCrumbs(ev.x, ev.y, Math.min(14, ev.n || 3), ev.type || 'dry', 1); break;
+        case 'crack': spawnCrumbs(ev.x, ev.y, 2 + Math.round((ev.size || 0.5) * 5), 'crust', 0.55); break;
+        case 'tear': spawnStrands(ev.x, ev.y, ev.type || typeAt(ev)); spawnCrumbs(ev.x, ev.y, 4, typeAt(ev), 0.8); break;
+        case 'remove': spawnCrumbs(ev.x, ev.y, 3, typeAt(ev), 0.8); break;
+        case 'detach': spawnCrumbs(ev.x, ev.y, 2, typeAt(ev), 0.7); break;
+        case 'pain': painPulse = Math.min(1, Math.max(painPulse, (ev.amount || 0.3) * (ev.drum ? 1.2 : 0.8))); if (ev.drum) painDrum = 1; break;
+        case 'peel': if (Math.random() < 0.06) spawnCrumbs(ev.x, ev.y, 1, typeAt(ev), 0.6); break;
+      }
+    }
+  }
+  function typeAt(ev) {
+    if (ev.type) return ev.type;
+    if (world && ev.id != null) {
+      for (var i = 0; i < world.pieces.length; i++) if (world.pieces[i].id === ev.id) return world.pieces[i].type;
+    }
+    if (world && world.carryId != null) {
+      for (var j = 0; j < world.pieces.length; j++) if (world.pieces[j].id === world.carryId) return world.pieces[j].type;
+    }
+    return 'dry';
+  }
+  function spawnCrumbs(x, y, n, type, scale) {
+    if (!sprites[type]) type = 'dry';
+    for (var i = 0; i < n; i++) {
+      if (particles.length > 260) particles.shift();
+      var a = Math.random() * TWO_PI, sp = 15 + Math.random() * 55;
+      var life = 0.8 + Math.random() * 1.0;
+      particles.push({
+        k: 0, x: x + (Math.random() - 0.5) * 14, y: y + (Math.random() - 0.5) * 14,
+        vx: Math.cos(a) * sp * 1.4, vy: Math.sin(a) * sp * 1.4 - 10, life: life, max: life,
+        sz: (5 + Math.random() * 7) * scale, spr: sprites[type][(Math.random() * 3) | 0], type: type
+      });
+    }
+  }
+  function spawnStrands(x, y, type) {
+    var t = typeOf(type);
+    for (var i = 0; i < 3; i++) {
+      if (particles.length > 260) particles.shift();
+      var c = [0, 0, 0]; palColor(t.pal, 0.3 + Math.random() * 0.5, c);
+      shadeSample(x, y, _sh3);
+      c[0] *= _sh3[0]; c[1] *= _sh3[1]; c[2] *= _sh3[2];
+      var a = Math.random() * TWO_PI;
+      particles.push({
+        k: 1, x: x, y: y, vx: Math.cos(a) * 20, vy: Math.sin(a) * 20, life: 0.6 + Math.random() * 0.4, max: 1,
+        a: a, len: 6 + Math.random() * 10, bend: (Math.random() - 0.5) * 6,
+        col: 'rgb(' + (c[0] | 0) + ',' + (c[1] | 0) + ',' + (c[2] | 0) + ')'
+      });
+    }
+  }
+  function updateParticles(dt) {
+    for (var i = particles.length - 1; i >= 0; i--) {
+      var q = particles[i];
+      q.life -= dt;
+      if (q.life <= 0) { particles.splice(i, 1); continue; }
+      var ax = (CX - q.x) * 0.35, ay = (CY - q.y) * 0.35 + 30;
+      q.vx += ax * dt; q.vy += ay * dt;
+      var damp = Math.max(0, 1 - 2.2 * dt);
+      q.vx *= damp; q.vy *= damp;
+      q.x += q.vx * dt; q.y += q.vy * dt;
+    }
+  }
+  function drawParticles() {
+    ctx.setTransform(k, 0, 0, k, 0, 0);
+    for (var i = 0; i < particles.length; i++) {
+      var q = particles[i];
+      var f = q.life / q.max;
+      var a = f < 0.4 ? f / 0.4 : 1;
+      var r = Math.sqrt((q.x - CX) * (q.x - CX) + (q.y - CY) * (q.y - CY));
+      var persp = 0.45 + 0.55 * Math.min(1, r / 400);
+      if (q.k === 0) {
+        var s = q.sz * persp * (0.7 + 0.3 * f);
+        ctx.globalAlpha = a * 0.2;
+        ctx.fillStyle = 'rgb(40,10,5)';
+        ctx.beginPath(); ctx.arc(q.x + s * 0.2, q.y - s * 0.28, s * 0.38, 0, TWO_PI); ctx.fill();
+        ctx.globalAlpha = a;
+        shadeSample(q.x, q.y, _sh3);
+        var lvl = Math.max(0, Math.min(4, Math.round((_sh3[0] - 0.2) / 0.16)));
+        ctx.drawImage(q.spr[lvl], q.x - s / 2, q.y - s / 2, s, s);
+      } else {
+        ctx.globalAlpha = a * 0.85;
+        ctx.strokeStyle = q.col;
+        ctx.lineWidth = 0.9 * persp;
+        ctx.lineCap = 'round';
+        var ex = q.x + Math.cos(q.a) * q.len * persp, ey = q.y + Math.sin(q.a) * q.len * persp;
+        ctx.beginPath(); ctx.moveTo(q.x, q.y);
+        ctx.quadraticCurveTo((q.x + ex) / 2 - Math.sin(q.a) * q.bend, (q.y + ey) / 2 + Math.cos(q.a) * q.bend, ex, ey);
+        ctx.stroke();
+      }
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  function updateRed(w) {
+    var sr = w && w.skinRed;
+    if (!sr) { redAny = false; return; }
+    var sum = 0, i;
+    for (i = 0; i < sr.length; i += 7) sum += sr[i] * (i + 1);
+    for (i = 3; i < sr.length; i += 61) sum += sr[i] * 3.7;
+    if (sum === redSum) return;
+    redSum = sum;
+    var d = redImg.data, any = false;
+    var n = Math.min(4096, sr.length);
+    for (i = 0; i < n; i++) {
+      var v = sr[i]; if (v > 1) v = 1; if (v < 0) v = 0;
+      if (v > 0.003) any = true;
+      var o = i * 4;
+      d[o] = 255; d[o + 1] = 92; d[o + 2] = 90; d[o + 3] = v * 225;
+    }
+    redCtx.putImageData(redImg, 0, 0);
+    redAny = any;
+  }
+
+  function drawScoop(tip) {
+    var tx = tip.x, ty = tip.y, down = !!tip.down;
+    var ux = tx - STEM_X, uy = ty - STEM_Y, L = Math.sqrt(ux * ux + uy * uy) || 1;
+    ux /= L; uy /= L;
+    var nx = -uy, ny = ux;
+    var ang = Math.atan2(uy, ux);
+    var sc = down ? 0.97 : 1;
+    var sx = tx - LED_X, sy = ty - LED_Y, sl = Math.sqrt(sx * sx + sy * sy);
+    if (sl < 1) { sx = 0; sy = -1; } else { sx /= sl; sy /= sl; }
+    var off = down ? 3 : 13;
+    var rT = Math.sqrt((tx - CX) * (tx - CX) + (ty - CY) * (ty - CY));
+    var lit = 1 - 0.35 * ss(330, 480, rT);          
+    ctx.setTransform(k, 0, 0, k, 0, 0);
+    ctx.save();
+    var jx = tx - ux * CUP_L * 0.92 * sc, jy = ty - uy * CUP_L * 0.92 * sc;  
+    var ax0 = STEM_X - CX, ay0 = STEM_Y - CY, dxs = jx - STEM_X, dys = jy - STEM_Y;
+    var qa = dxs * dxs + dys * dys, qb = 2 * (ax0 * dxs + ay0 * dys), qc = ax0 * ax0 + ay0 * ay0 - (VIEW_R - 1) * (VIEW_R - 1);
+    var disc = qb * qb - 4 * qa * qc, s0 = 0;
+    if (disc > 0 && qa > 0) { s0 = (-qb - Math.sqrt(disc)) / (2 * qa); if (s0 < 0) s0 = 0; if (s0 > 0.98) s0 = 0.98; }
+    var ex0 = STEM_X + dxs * s0, ey0 = STEM_Y + dys * s0;
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = 'rgba(40,10,5,0.13)';
+    ctx.lineWidth = 9;
+    ctx.beginPath(); ctx.moveTo(ex0 + sx * off * 1.8, ey0 + sy * off * 1.8); ctx.lineTo(jx + sx * off, jy + sy * off); ctx.stroke();
+    ctx.save();
+    ctx.translate(tx + sx * off, ty + sy * off); ctx.rotate(ang); ctx.scale(1, CUP_W / CUP_L);
+    var sR = CUP_L * (down ? 1.18 : 1.45);
+    var sg = ctx.createRadialGradient(0, 0, 0, 0, 0, sR);
+    sg.addColorStop(0, down ? 'rgba(40,10,4,0.5)' : 'rgba(40,10,4,0.28)');
+    sg.addColorStop(0.62, down ? 'rgba(40,10,4,0.3)' : 'rgba(40,10,4,0.15)');
+    sg.addColorStop(1, 'rgba(40,10,4,0)');
+    ctx.fillStyle = sg;
+    ctx.beginPath(); ctx.arc(0, 0, sR, 0, TWO_PI); ctx.fill();
+    ctx.restore();
+    if (down) {
+      ctx.save();
+      ctx.translate(tx, ty); ctx.rotate(ang);
+      ctx.strokeStyle = 'rgba(80,18,12,0.3)';
+      ctx.lineWidth = 2.6;
+      ctx.beginPath(); ctx.ellipse(0, 0, CUP_L * sc + 1.5, CUP_W * sc + 1.5, 0, 0, TWO_PI); ctx.stroke();
+      ctx.restore();
+    }
+    var w1 = 2.6, w0 = 7.5 + (w1 - 7.5) * s0;
+    var SX = ex0, SY = ey0;
+    ctx.fillStyle = 'rgba(220,214,206,0.10)';
+    taperPoly(SX, SY, jx, jy, nx, ny, w0 * 2.0, w1 * 1.6);
+    var g0x = SX + (jx - SX) * 0.55, g0y = SY + (jy - SY) * 0.55;
+    var wg = w0 * 0.55 + w1 * 0.45;
+    var sgr = ctx.createLinearGradient(g0x - nx * wg, g0y - ny * wg, g0x + nx * wg, g0y + ny * wg);
+    var c = function (v) { return Math.round(v * lit); };
+    sgr.addColorStop(0, 'rgb(' + c(70) + ',' + c(66) + ',' + c(62) + ')');
+    sgr.addColorStop(0.18, 'rgb(' + c(150) + ',' + c(145) + ',' + c(138) + ')');
+    sgr.addColorStop(0.36, 'rgb(' + c(246) + ',' + c(243) + ',' + c(236) + ')');
+    sgr.addColorStop(0.5, 'rgb(' + c(196) + ',' + c(190) + ',' + c(182) + ')');
+    sgr.addColorStop(0.78, 'rgb(' + c(126) + ',' + c(114) + ',' + c(108) + ')');
+    sgr.addColorStop(1, 'rgb(' + c(86) + ',' + c(72) + ',' + c(68) + ')');
+    ctx.fillStyle = sgr;
+    taperPoly(SX, SY, jx, jy, nx, ny, w0, w1);
+    ctx.fillStyle = 'rgba(255,253,246,' + (0.75 * lit).toFixed(2) + ')';
+    taperPoly(SX - nx * w0 * 0.3, SY - ny * w0 * 0.3, jx - nx * w1 * 0.3, jy - ny * w1 * 0.3, nx, ny, w0 * 0.1, w1 * 0.14);
+    ctx.fillStyle = 'rgba(230,130,100,0.18)';
+    taperPoly(SX + nx * w0 * 0.62, SY + ny * w0 * 0.62, jx + nx * w1 * 0.62, jy + ny * w1 * 0.62, nx, ny, w0 * 0.16, w1 * 0.2);
+    var fl2 = Math.min(1, 46 / (Math.sqrt(qa) * (1 - s0) + 1e-3));
+    var fdx = SX + (jx - SX) * fl2, fdy = SY + (jy - SY) * fl2;
+    var fg = ctx.createLinearGradient(SX, SY, fdx, fdy);
+    fg.addColorStop(0, 'rgba(0,0,0,0.6)'); fg.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = fg;
+    taperPoly(SX, SY, fdx, fdy, nx, ny, w0 * 2.05, (w0 + (w1 - w0) * fl2) * 1.7);
+    ctx.save();
+    ctx.translate(tx, ty); ctx.rotate(ang); ctx.scale(sc, sc);
+    var CL = CUP_L, CW = CUP_W;
+    ctx.fillStyle = 'rgb(' + c(176) + ',' + c(171) + ',' + c(164) + ')';
+    ctx.beginPath();
+    ctx.moveTo(-CL * 1.15, -w1 * 1.05); ctx.quadraticCurveTo(-CL * 0.85, -CW * 0.42, -CL * 0.6, -CW * 0.55);
+    ctx.lineTo(-CL * 0.6, CW * 0.55); ctx.quadraticCurveTo(-CL * 0.85, CW * 0.42, -CL * 1.15, w1 * 1.05);
+    ctx.closePath(); ctx.fill();
+    var lg = ctx.createLinearGradient(0, -CW, 0, CW);
+    lg.addColorStop(0, 'rgb(' + c(92) + ',' + c(88) + ',' + c(84) + ')');
+    lg.addColorStop(0.14, 'rgb(' + c(214) + ',' + c(210) + ',' + c(202) + ')');
+    lg.addColorStop(0.3, 'rgb(' + c(255) + ',' + c(253) + ',' + c(248) + ')');
+    lg.addColorStop(0.52, 'rgb(' + c(164) + ',' + c(158) + ',' + c(150) + ')');
+    lg.addColorStop(0.78, 'rgb(' + c(116) + ',' + c(104) + ',' + c(98) + ')');
+    lg.addColorStop(1, 'rgb(' + c(72) + ',' + c(64) + ',' + c(60) + ')');
+    ctx.fillStyle = lg;
+    ctx.beginPath(); ctx.ellipse(0, 0, CL, CW, 0, 0, TWO_PI); ctx.fill();
+    var bx = CL * 0.06, by = CW * 0.06;
+    var bg2 = ctx.createRadialGradient(bx - CL * 0.1, by + CW * 0.2, 1, bx, by, CL * 0.82);
+    bg2.addColorStop(0, 'rgb(' + c(62) + ',' + c(52) + ',' + c(50) + ')');
+    bg2.addColorStop(0.5, 'rgb(' + c(96) + ',' + c(82) + ',' + c(78) + ')');
+    bg2.addColorStop(0.82, 'rgb(' + c(150) + ',' + c(138) + ',' + c(130) + ')');
+    bg2.addColorStop(1, 'rgb(' + c(200) + ',' + c(192) + ',' + c(184) + ')');
+    ctx.fillStyle = bg2;
+    ctx.beginPath(); ctx.ellipse(bx, by, CL * 0.8, CW * 0.74, 0, 0, TWO_PI); ctx.fill();
+    ctx.fillStyle = 'rgba(226,128,100,0.22)';
+    ctx.beginPath(); ctx.ellipse(bx - CL * 0.12, by + CW * 0.28, CL * 0.5, CW * 0.3, 0, 0, TWO_PI); ctx.fill();
+    var hx = CL * 0.42, hy = -CW * 0.18;
+    var hg = ctx.createRadialGradient(hx, hy, 0, hx, hy, CL * 0.42);
+    hg.addColorStop(0, 'rgba(255,253,246,0.95)');
+    hg.addColorStop(0.35, 'rgba(255,248,236,0.5)');
+    hg.addColorStop(1, 'rgba(255,248,236,0)');
+    ctx.fillStyle = hg;
+    ctx.beginPath(); ctx.ellipse(hx, hy, CL * 0.42, CW * 0.34, 0, 0, TWO_PI); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,252,0.95)';
+    ctx.beginPath(); ctx.ellipse(hx + CL * 0.05, hy - CW * 0.04, CL * 0.11, CW * 0.07, -0.3, 0, TWO_PI); ctx.fill();
+    ctx.fillStyle = 'rgba(255,240,226,0.22)';
+    ctx.beginPath(); ctx.ellipse(-CL * 0.45, CW * 0.2, CL * 0.18, CW * 0.3, 0.3, 0, TWO_PI); ctx.fill();
+    ctx.lineWidth = 1.1;
+    ctx.strokeStyle = 'rgba(255,252,244,' + (0.85 * lit).toFixed(2) + ')';
+    ctx.beginPath(); ctx.ellipse(bx, by, CL * 0.8 + 0.6, CW * 0.74 + 0.6, 0, -Math.PI * 0.95, Math.PI * 0.15); ctx.stroke();
+    ctx.lineWidth = 0.8;
+    ctx.strokeStyle = 'rgba(70,60,56,0.5)';
+    ctx.beginPath(); ctx.ellipse(0, 0, CL - 0.4, CW - 0.4, 0, Math.PI * 0.2, Math.PI * 0.85); ctx.stroke();
+    if (down) {
+      ctx.fillStyle = 'rgba(30,12,8,0.12)';
+      ctx.beginPath(); ctx.ellipse(0, 0, CL, CW, 0, 0, TWO_PI); ctx.fill();
+    }
+    ctx.restore();
+    ctx.restore();
+  }
+  function taperPoly(x0, y0, x1, y1, nx, ny, w0, w1) {
+    ctx.beginPath();
+    ctx.moveTo(x0 + nx * w0, y0 + ny * w0);
+    ctx.lineTo(x1 + nx * w1, y1 + ny * w1);
+    ctx.lineTo(x1 - nx * w1, y1 - ny * w1);
+    ctx.lineTo(x0 - nx * w0, y0 - ny * w0);
+    ctx.closePath(); ctx.fill();
+  }
+
+  function draw(w, tip, t) {
+    if (w) world = w;
+    if (!bgCanvas) genBackground(levelSeed);
+    tip = tip || (world && world.tip) || { x: 500, y: 760, down: false };
+    t = t || 0;
+    var dt = lastT == null ? 1 / 60 : Math.min(0.05, Math.max(0, t - lastT));
+    lastT = t; frameNo++;
+    updateParticles(dt);
+    painPulse *= Math.exp(-dt * 2.6);
+    painDrum *= Math.exp(-dt * 2.0);
+
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.imageSmoothingEnabled = true;
+    ctx.drawImage(bgCanvas, 0, 0, S, S);
+
+    ctx.setTransform(k, 0, 0, k, 0, 0);
+
+    updateRed(world);
+    if (redAny) {
+      ctx.globalCompositeOperation = 'multiply';
+      ctx.drawImage(redCanvas, 0, 0, 1000, 1000);
+      ctx.globalCompositeOperation = 'source-over';
+    }
+
+    var pieces = world ? world.pieces : [];
+    var air = [];
+    var ents = [];
+    var i, p, e;
+    for (i = 0; i < pieces.length; i++) {
+      p = pieces[i];
+      if (p.state === 'removed') { if (cache[p.id]) delete cache[p.id]; continue; }
+      e = getEntry(p);
+      if (p.state === 'wall') ents.push(p, e);
+      else air.push(p, e);
+    }
+    for (i = 0; i < ents.length; i += 2) drawPieceShadow(ents[i], ents[i + 1], 0, 0);
+    for (i = 0; i < ents.length; i += 2) drawPieceBody(ents[i], ents[i + 1]);
+    drawParticles();
+
+    for (i = 0; i < air.length; i += 2) {
+      p = air[i]; e = air[i + 1];
+      var cell = p.cell || 4;
+      var cxw = p.ox + p.gw * cell / 2, cyw = p.oy + p.gh * cell / 2;
+      var ddx = cxw - LED_X, ddy = cyw - LED_Y, dl = Math.sqrt(ddx * ddx + ddy * ddy) || 1;
+      var so = p.state === 'falling' ? 9 : 17;
+      drawPieceShadow(p, e, ddx / dl * so, ddy / dl * so);
+      drawPieceBody(p, e);
+    }
+
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.drawImage(vignCanvas, 0, 0);
+    drawScoop(tip);
+    var pv = Math.max(painPulse, (world && world.pain ? world.pain * 0.35 : 0));
+    if (pv > 0.01) {
+      ctx.setTransform(k, 0, 0, k, 0, 0);
+      var pa = Math.min(1, pv);
+      var pg = ctx.createRadialGradient(CX, CY, 170, CX, CY, VIEW_R);
+      pg.addColorStop(0, 'rgba(190,20,15,0)');
+      pg.addColorStop(0.6, 'rgba(190,20,15,' + (0.22 * pa).toFixed(3) + ')');
+      pg.addColorStop(1, 'rgba(190,20,15,' + (0.7 * pa).toFixed(3) + ')');
+      ctx.fillStyle = pg;
+      ctx.beginPath(); ctx.arc(CX, CY, VIEW_R, 0, TWO_PI); ctx.fill();
+    }
+    if (grainPattern) {
+      var gx = (hash2(frameNo, 1, 3) * 128) | 0, gy = (hash2(frameNo, 2, 5) * 128) | 0;
+      ctx.setTransform(1, 0, 0, 1, gx, gy);
+      ctx.globalCompositeOperation = 'overlay';
+      ctx.globalAlpha = 0.09;
+      ctx.fillStyle = grainPattern;
+      ctx.fillRect(-gx, -gy, S, S);
+      ctx.globalAlpha = 1;
+      ctx.globalCompositeOperation = 'source-over';
+    }
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+  }
+
+  function snapshot() {
+    var c = newCanvas(S, S);
+    c.getContext('2d').drawImage(canvas, 0, 0);
+    return c;
+  }
+
+  return {
+    init: init,
+    resize: resize,
+    setLevel: setLevel,
+    draw: draw,
+    handleEvents: handleEvents,
+    snapshot: snapshot,
+    getSize: function () { return { css: cssSize, dpr: dprUsed, px: S }; },
+    clearParticles: function () { particles.length = 0; painPulse = 0; }
+  };
+})();
+if (typeof module !== 'undefined') module.exports = Renderer;
+
+</script>
+<script>
+
+var Sfx = (function () {
+  'use strict';
+
+  var ctx = null;         
+  var master = null;      
+  var bus = null;         
+  var muted = false;
+  var noiseBuf = null, brownBuf = null, clickBufs = [];
+  var loops = null;       
+  var ambient = null;     
+  var voices = 0, MAX_VOICES = 56;
+
+  var scrapeSeen = false, scrapeTarget = 0, gritTarget = 0, scrapeSpeed = 0;
+  var scrapeCur = 0, gritCur = 0;
+  var peelTarget = 0, peelCur = 0, peelSeenT = -1;
+  var gritAcc = 0, peelAcc = 0, pryAcc = 0;
+  var lastPain = -10, lastDebris = -10, lastPry = -10;
+  var starIdx = 0, lastStar = -10;
+  var clock = 0;          
+
+  function rnd(a, b) { return a + Math.random() * (b - a); }
+  function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
+  function vib(ms) { try { if (navigator && navigator.vibrate) navigator.vibrate(ms); } catch (e) {} }
+  function T() { return ctx ? ctx.currentTime : 0; }
+  function live() { return !!(ctx && bus && ctx.state !== 'closed'); }
+
+  function makeBuffers() {
+    var sr = ctx.sampleRate, n = Math.floor(sr * 2), i;
+    noiseBuf = ctx.createBuffer(1, n, sr);
+    var d = noiseBuf.getChannelData(0);
+    for (i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
+
+    brownBuf = ctx.createBuffer(1, n, sr);
+    var b = brownBuf.getChannelData(0), last = 0, peak = 0;
+    for (i = 0; i < n; i++) {
+      last = (last + 0.02 * (Math.random() * 2 - 1)) / 1.02;
+      b[i] = last; if (Math.abs(last) > peak) peak = Math.abs(last);
+    }
+    var norm = peak > 0 ? 0.9 / peak : 1;
+    var fade = Math.floor(sr * 0.05);
+    for (i = 0; i < n; i++) {
+      var w = 1;
+      if (i < fade) w = i / fade; else if (i > n - fade) w = (n - i) / fade;
+      b[i] *= norm * (0.5 + 0.5 * w);
+    }
+
+    clickBufs = [];
+    for (var k = 0; k < 8; k++) {
+      var len = Math.floor(sr * rnd(0.002, 0.011));
+      var cb = ctx.createBuffer(1, len, sr), c = cb.getChannelData(0);
+      var spikes = 1 + (k % 3);
+      for (var s = 0; s < spikes; s++) {
+        var off = Math.floor(s * len * 0.28), amp = 1 / (1 + s * 0.7);
+        var tau = len * rnd(0.12, 0.3);
+        for (i = off; i < len; i++) c[i] += (Math.random() * 2 - 1) * amp * Math.exp(-(i - off) / tau);
+      }
+      clickBufs.push(cb);
+    }
+  }
+
+  function track(src) {
+    voices++;
+    src.onended = function () { voices = Math.max(0, voices - 1); try { src.disconnect(); } catch (e) {} };
+  }
+  function filt(type, freq, q) {
+    var f = ctx.createBiquadFilter(); f.type = type; f.frequency.value = freq; if (q != null) f.Q.value = q; return f;
+  }
+  function gainNode(v) { var g = ctx.createGain(); g.gain.value = v; return g; }
+  function env(g, t, peak, a, d) {
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(peak, t + a);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + a + d);
+  }
+
+  function crackle(t, amp, fLo, fHi) {
+    if (!live() || voices >= MAX_VOICES || !clickBufs.length) return;
+    var src = ctx.createBufferSource();
+    src.buffer = clickBufs[(Math.random() * clickBufs.length) | 0];
+    src.playbackRate.value = rnd(0.75, 1.5);
+    var bp = filt('bandpass', rnd(fLo || 2200, fHi || 6500), rnd(1.2, 4));
+    var g = gainNode(amp * rnd(0.55, 1));
+    src.connect(bp); bp.connect(g); g.connect(bus);
+    track(src);
+    src.start(t);
+  }
+
+  function noiseHit(t, type, freq, q, peak, a, d, sweepTo) {
+    if (!live() || voices >= MAX_VOICES) return;
+    var src = ctx.createBufferSource();
+    src.buffer = noiseBuf;
+    var f = filt(type, freq, q);
+    if (sweepTo) f.frequency.exponentialRampToValueAtTime(sweepTo, t + a + d);
+    var g = ctx.createGain();
+    env(g, t, peak, a, d);
+    src.connect(f); f.connect(g); g.connect(bus);
+    track(src);
+    src.start(t, Math.random() * 1.5);
+    src.stop(t + a + d + 0.05);
+  }
+
+  function toneHit(t, f0, f1, peak, a, d, lp, type) {
+    if (!live() || voices >= MAX_VOICES) return;
+    var o = ctx.createOscillator();
+    o.type = type || 'sine';
+    o.frequency.setValueAtTime(f0, t);
+    if (f1 && f1 !== f0) o.frequency.exponentialRampToValueAtTime(f1, t + a + d);
+    var g = ctx.createGain();
+    env(g, t, peak, a, d);
+    var out = g;
+    if (lp) { var l = filt('lowpass', lp, 0.7); g.connect(l); out = l; }
+    o.connect(g); out.connect(bus);
+    track(o);
+    o.start(t);
+    o.stop(t + a + d + 0.05);
+  }
+
+  function pluck(t, freq, amp, dur) {
+    toneHit(t, freq, freq, amp, 0.005, dur, 3200);
+    toneHit(t, freq * 3.98, freq * 3.98, amp * 0.12, 0.003, dur * 0.25, 5000);
+    toneHit(t, freq * 2, freq * 2, amp * 0.08, 0.004, dur * 0.5, 4000);
+  }
+
+  function makeLoop(freq, q, type) {
+    var src = ctx.createBufferSource();
+    src.buffer = noiseBuf; src.loop = true;
+    var f = filt(type || 'bandpass', freq, q);
+    var g = gainNode(0);
+    src.connect(f); f.connect(g); g.connect(bus);
+    src.start(0, Math.random() * 1.8);
+    return { src: src, f: f, g: g };
+  }
+
+  function build() {
+    master = gainNode(muted ? 0 : 1);
+    var comp = ctx.createDynamicsCompressor();
+    comp.threshold.value = -20; comp.knee.value = 14; comp.ratio.value = 4;
+    comp.attack.value = 0.003; comp.release.value = 0.18;
+    var soft = filt('lowpass', 9500, 0.5);  
+    var hp = filt('highpass', 35, 0.5);      
+    bus = gainNode(0.9);
+    bus.connect(hp); hp.connect(soft); soft.connect(comp); comp.connect(master); master.connect(ctx.destination);
+
+    makeBuffers();
+
+    var scrape = makeLoop(3400, 0.6);
+    var sh = filt('highshelf', 6000, null); sh.gain.value = -6;
+    try { scrape.f.disconnect(); scrape.f.connect(sh); sh.connect(scrape.g); } catch (e) {}
+    loops = {
+      scrape: scrape,
+      grit: makeLoop(1700, 1.4),
+      hiss: makeLoop(5200, 1.1)
+    };
+  }
+
+  function startAmbient() {
+    if (!live() || ambient) return;
+    var src = ctx.createBufferSource();
+    src.buffer = brownBuf; src.loop = true;
+    var lp = filt('lowpass', 260, 0.6);
+    var g = gainNode(0);
+    src.connect(lp); lp.connect(g); g.connect(bus);
+    src.start(0, Math.random() * 1.5);
+    var o = ctx.createOscillator(); o.type = 'sine'; o.frequency.value = 52;
+    var og = gainNode(0.22);
+    var lfo = ctx.createOscillator(); lfo.frequency.value = 0.9;
+    var lg = gainNode(0.1);
+    lfo.connect(lg); lg.connect(og.gain);
+    o.connect(og); og.connect(g);
+    o.start(); lfo.start();
+    var t = T();
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(0.05, t + 1.5);
+    ambient = { src: src, g: g, o: o, lfo: lfo };
+  }
+  function stopAmbient() {
+    if (!ambient) return;
+    var a = ambient; ambient = null;
+    try {
+      var t = T();
+      a.g.gain.cancelScheduledValues(t);
+      a.g.gain.setValueAtTime(a.g.gain.value, t);
+      a.g.gain.linearRampToValueAtTime(0, t + 0.8);
+      a.src.stop(t + 0.9); a.o.stop(t + 0.9); a.lfo.stop(t + 0.9);
+    } catch (e) {}
+  }
+
+  function sCrack(size) {
+    var t = T() + 0.005, s = clamp(size == null ? 0.5 : size, 0, 1);
+    noiseHit(t, 'bandpass', rnd(1900, 2600), 1.1, 0.32 + 0.3 * s, 0.001, 0.035);
+    noiseHit(t, 'highpass', 3500, 0.7, 0.12 + 0.1 * s, 0.001, 0.015);
+    toneHit(t, 280, 120, 0.12 + 0.1 * s, 0.002, 0.05, 900);
+    var n = 3 + Math.round(4 * s);
+    for (var i = 0; i < n; i++) crackle(t + 0.02 + Math.pow(Math.random(), 1.6) * 0.22, 0.28 * (1 - i / (n + 1)), 1800, 6000);
+    vib(10 + Math.round(5 * s));
+  }
+  function sTear(cells) {
+    var t = T() + 0.005, n = 10 + Math.min(14, Math.round((cells || 10) / 8));
+    for (var i = 0; i < n; i++) {
+      var u = i / n;
+      crackle(t + u * u * 0.06 + u * 0.08 + Math.random() * 0.01, 0.3 * (1 - u * 0.6), 2500, 7000);
+    }
+    noiseHit(t, 'bandpass', 4200, 1.3, 0.1, 0.02, 0.12, 6500);
+  }
+  function sDetach(whole, cells) {
+    var t = T() + 0.005;
+    if (whole) {
+      toneHit(t, 160, 58, 0.36, 0.004, 0.16, 520);
+      toneHit(t, 320, 115, 0.1, 0.003, 0.09, 900);
+      noiseHit(t, 'lowpass', 420, 0.8, 0.16, 0.002, 0.07);
+      for (var i = 0; i < 9; i++) crackle(t + 0.04 + Math.random() * 0.26, 0.2 * (1 - i / 10), 2200, 6000);
+      vib(15);
+    } else {
+      toneHit(t, 190, 85, 0.24, 0.003, 0.09, 600);
+      noiseHit(t, 'lowpass', 380, 0.8, 0.1, 0.002, 0.05);
+      for (var j = 0; j < 3; j++) crackle(t + 0.02 + Math.random() * 0.12, 0.14, 2200, 6000);
+      vib(9);
+    }
+  }
+  function sRemove(cells, whole) {
+    var t = T() + 0.005;
+    var k = clamp((cells || 50) / 600, 0, 1);
+    var base = 430 + 200 * k;
+    toneHit(t, base * 1.55, base, 0.2, 0.003, 0.07, 2200);
+    toneHit(t + 0.004, base * 2.1, base * 1.4, 0.05, 0.003, 0.05, 3000);
+    noiseHit(t + 0.01, 'bandpass', 700, 0.9, 0.06 + (whole ? 0.02 : 0), 0.08, 0.22, 2600);
+  }
+  function sDrop() {
+    var t = T() + 0.005;
+    toneHit(t, 210, 140, 0.14, 0.002, 0.06, 500);
+    noiseHit(t, 'lowpass', 300, 0.7, 0.05, 0.001, 0.04);
+  }
+  function sPain(amount, drum) {
+    if (clock - lastPain < 0.4) return;
+    lastPain = clock;
+    var t = T() + 0.005, a = clamp(amount == null ? 0.5 : amount, 0, 1);
+    var f0 = drum ? 62 : 78;
+    toneHit(t, f0, f0 * 0.72, 0.22 + 0.2 * a, 0.01, drum ? 0.32 : 0.22, 260);
+    noiseHit(t, 'lowpass', 160, 0.6, 0.1 + 0.08 * a, 0.01, 0.18);
+    vib(30);
+  }
+  function sDebris(n) {
+    if (clock - lastDebris < 0.06) return;
+    lastDebris = clock;
+    var t = T() + 0.005, m = clamp(n || 1, 1, 4);
+    for (var i = 0; i < m; i++) crackle(t + Math.random() * 0.08, 0.035, 4500, 8000);
+  }
+  function sPry(amount) {
+    pryAcc += clamp(amount || 0, 0, 1) * 6;
+    if (pryAcc >= 1 && clock - lastPry > 0.05) {
+      pryAcc = 0; lastPry = clock;
+      crackle(T() + 0.005, 0.07, 1800, 4500);
+    }
+  }
+
+  function unlock() {
+    try {
+      if (ctx) {
+        if (ctx.state === 'suspended' && ctx.resume) ctx.resume();
+        return;
+      }
+      var AC = (typeof window !== 'undefined') && (window.AudioContext || window.webkitAudioContext);
+      if (!AC) return;
+      try { ctx = new AC({ latencyHint: 'interactive' }); } catch (e) { ctx = new AC(); }
+      build();
+      var sb = ctx.createBuffer(1, 1, ctx.sampleRate);
+      var s = ctx.createBufferSource(); s.buffer = sb; s.connect(ctx.destination); s.start(0);
+      if (ctx.state === 'suspended' && ctx.resume) ctx.resume();
+    } catch (e) {
+      ctx = null; bus = null; loops = null;
+    }
+  }
+
+  function handleEvents(events) {
+    if (!events || !events.length) return;
+    try {
+      for (var i = 0; i < events.length; i++) {
+        var ev = events[i]; if (!ev) continue;
+        switch (ev.t) {
+          case 'scrape': {
+            var sp = Math.max(0, ev.speed || 0);
+            var v = Math.pow(clamp(sp / 900, 0, 1), 0.7);
+            var w = ev.onWax ? v : 0;
+            if (!scrapeSeen) { scrapeTarget = v; gritTarget = w; scrapeSpeed = sp; }
+            else { scrapeTarget = Math.max(scrapeTarget, v); gritTarget = Math.max(gritTarget, w); scrapeSpeed = Math.max(scrapeSpeed, sp); }
+            scrapeSeen = true;
+            break;
+          }
+          case 'peel':
+            peelTarget = Math.max(peelTarget, Math.max(0, ev.rate || 0));
+            peelSeenT = clock;
+            break;
+          case 'pry': if (live()) sPry(ev.amount); break;
+          case 'crack': if (live()) sCrack(ev.size); else vib(12); break;
+          case 'tear': if (live()) sTear(ev.cells); break;
+          case 'detach': if (live()) sDetach(!!ev.whole, ev.cells); else vib(ev.whole ? 15 : 9); break;
+          case 'remove': if (live()) sRemove(ev.cells, !!ev.whole); break;
+          case 'drop': if (live()) sDrop(); break;
+          case 'pain':
+            if (live()) sPain(ev.amount, !!ev.drum);
+            else if (clock - lastPain >= 0.4) { lastPain = clock; vib(30); }
+            break;
+          case 'debris': if (live()) sDebris(ev.n); break;
+        }
+      }
+    } catch (e) {}
+  }
+
+  function update(dt, tip) {
+    dt = Math.max(0, Math.min(dt || 0, 0.1));
+    clock += dt;
+    try {
+      var down = !tip || tip.down !== false;
+      if (!scrapeSeen || !down) { scrapeTarget = 0; gritTarget = 0; }
+      if (clock - peelSeenT > 0.12 || !down) peelTarget = 0;
+
+      var ka = Math.min(1, dt * 28), kr = Math.min(1, dt * 9);
+      scrapeCur += (scrapeTarget - scrapeCur) * (scrapeTarget > scrapeCur ? ka : kr);
+      gritCur += (gritTarget - gritCur) * (gritTarget > gritCur ? ka : kr);
+      var peelNorm = clamp(peelTarget / 40, 0, 1);
+      peelCur += (peelNorm - peelCur) * (peelNorm > peelCur ? ka : Math.min(1, dt * 7));
+
+      if (live() && loops) {
+        var t = T();
+        loops.scrape.g.gain.setTargetAtTime(scrapeCur * 0.2, t, 0.025);
+        loops.scrape.f.frequency.setTargetAtTime(2600 + 1800 * scrapeCur, t, 0.05);
+        loops.grit.g.gain.setTargetAtTime(gritCur * 0.1, t, 0.025);
+        loops.hiss.g.gain.setTargetAtTime(peelCur * 0.07, t, 0.03);
+
+        if (gritCur > 0.03) {
+          gritAcc += dt * (4 + scrapeSpeed / 45) * gritCur;
+          var g = 0;
+          while (gritAcc >= 1 && g < 3) { gritAcc -= 1; g++; crackle(t + Math.random() * dt, 0.06 + 0.06 * gritCur, 2500, 7000); }
+          if (gritAcc > 3) gritAcc = 0;
+        }
+        if (peelCur > 0.01) {
+          var dens = 14 + peelTarget * 3.2;
+          if (dens > 130) dens = 130;
+          peelAcc += dt * dens * clamp(peelCur * 1.5, 0, 1);
+          var c = 0;
+          while (peelAcc >= 1 && c < 6) {
+            peelAcc -= 1; c++;
+            crackle(t + Math.random() * dt, 0.1 + 0.16 * peelCur, 2000, 7500);
+          }
+          if (peelAcc > 6) peelAcc = 0;
+        }
+      }
+    } catch (e) {}
+    scrapeSeen = false;
+  }
+
+  function setMuted(m) {
+    muted = !!m;
+    try { if (master && ctx) master.gain.setTargetAtTime(muted ? 0 : 1, T(), 0.03); } catch (e) {}
+  }
+
+  function play(name) {
+    try {
+      if (name === 'start') { startAmbient(); }
+      if (name === 'win' || name === 'fail') { stopAmbient(); }
+      if (!live()) return;
+      var t = T() + 0.01;
+      switch (name) {
+        case 'start':
+          pluck(t, 392, 0.16, 0.5);
+          pluck(t + 0.11, 523.25, 0.15, 0.7);
+          break;
+        case 'win':
+          pluck(t, 523.25, 0.15, 0.6);
+          pluck(t + 0.12, 659.25, 0.15, 0.6);
+          pluck(t + 0.24, 783.99, 0.15, 0.7);
+          pluck(t + 0.38, 1046.5, 0.14, 1.1);
+          break;
+        case 'star': {
+          if (clock - lastStar > 1.4) starIdx = 0;
+          lastStar = clock;
+          var notes = [783.99, 880, 1046.5, 1174.66];
+          pluck(t, notes[Math.min(starIdx, notes.length - 1)], 0.14, 0.8);
+          starIdx++;
+          break;
+        }
+        case 'click':
+          toneHit(t, 950, 820, 0.06, 0.002, 0.035, 2500);
+          break;
+        case 'fail':
+          pluck(t, 329.63, 0.13, 0.6);
+          pluck(t + 0.18, 261.63, 0.12, 0.9);
+          toneHit(t, 90, 65, 0.1, 0.01, 0.3, 240);
+          break;
+      }
+    } catch (e) {}
+  }
+
+  try {
+    if (typeof document !== 'undefined' && document.addEventListener) {
+      document.addEventListener('visibilitychange', function () {
+        try {
+          if (!ctx) return;
+          if (document.hidden) { if (ctx.suspend) ctx.suspend(); }
+          else if (ctx.resume) ctx.resume();
+        } catch (e) {}
+      });
+    }
+  } catch (e) {}
+
+  return {
+    unlock: unlock,
+    handleEvents: handleEvents,
+    update: update,
+    setMuted: setMuted,
+    play: play,
+    stopAmbient: function () { try { stopAmbient(); } catch (e) {} },
+    get muted() { return muted; }
+  };
+})();
+
+</script>
+<script>
+
+(function () {
+  'use strict';
+
+  var W = window, D = document;
+  var LS_KEY = 'waerxi.save.v1';
+  var CX = 500, CY = 500, TIP_MAX_R = 490;
+  var TIP_START = { x: 500, y: 760 };
+  var WIN_FRACTION = 0.03;
+  var PAIN_FAIL_HOLD = 0.6;    
+  var PAIN_SMALL = 1.5;         
+  var PAIN_HEAVY = 6.0;        
+  var END_DELAY = 0.7;         
+
+  function P(type, r, deg, size, o) {
+    var a = deg * Math.PI / 180;
+    var p = { type: type, x: Math.round(CX + r * Math.cos(a)), y: Math.round(CY + r * Math.sin(a)), size: size };
+    if (o) {
+      if (o.e) p.elong = o.e;
+      if (o.a != null) {
+        var ad = o.a === 't' ? deg + 90 : o.a === 'r' ? deg : o.a;
+        p.angle = Math.round(((ad % 180) * Math.PI / 180) * 1000) / 1000;
+      }
+      if (o.c != null) p.curl = o.c;
+    }
+    return p;
+  }
+
+  var LEVELS = [
+    { name: 'First Flake', par: 45, hint: 'Hold and drag. Slide in under the raised edge',
+      pieces: [P('sheet', 300, 60, 180, { e: 1.3, a: 't', c: 0.75 })] },
+
+    { name: 'Two Sheets', par: 70, hint: 'Lift the edge slowly. One whole piece feels best',
+      pieces: [
+        P('sheet', 300, -35, 150, { e: 1.2, a: 't', c: 0.6 }),
+        P('sheet', 290, 165, 140, { e: 1.3, a: 'r', c: 0.55 }),
+        P('flaky', 330, 75, 80)
+      ] },
+
+    { name: 'Dry Wax', par: 70, hint: 'Dry wax crumbles, so go gently',
+      pieces: [
+        P('dry', 290, -100, 95),
+        P('dry', 320, -5, 100, { e: 1.3, a: 't' }),
+        P('dry', 300, 115, 85),
+        P('dry', 380, 200, 70),
+        P('dry', 220, 50, 60)
+      ] },
+
+    { name: 'Flaky Pile', par: 80, hint: 'Flakes sit loose. Scrape them off bit by bit',
+      pieces: [
+        P('flaky', 330, -75, 80),
+        P('flaky', 375, -28, 70),
+        P('flaky', 320, 15, 85, { e: 1.3, a: 't' }),
+        P('flaky', 225, -40, 60),
+        P('flaky', 410, 45, 55),
+        P('flaky', 300, 160, 90),
+        P('flaky', 250, 225, 60)
+      ] },
+
+    { name: 'Soft Wax', par: 85, hint: 'Soft wax is sticky. Pull slowly and it stretches',
+      pieces: [
+        P('soft', 290, -120, 110, { e: 1.4, a: 'r' }),
+        P('soft', 310, 30, 120),
+        P('soft', 330, 150, 100, { e: 1.2, a: 't' })
+      ] },
+
+    { name: 'Mixed Bag', par: 100, hint: 'Every kind of wax feels different',
+      pieces: [
+        P('sheet', 300, -50, 150, { e: 1.2, a: 't', c: 0.5 }),
+        P('dry', 300, 70, 90),
+        P('flaky', 330, 170, 80),
+        P('soft', 285, -150, 100, { e: 1.2, a: 'r' }),
+        P('flaky', 410, 20, 60)
+      ] },
+
+    { name: 'Hard Crust', par: 100, hint: 'Scrape back and forth to loosen hard crust',
+      pieces: [
+        P('crust', 300, -90, 130),
+        P('crust', 310, 50, 110, { e: 1.2, a: 't' }),
+        P('flaky', 370, 165, 70)
+      ] },
+
+    { name: 'Hard and Soft', par: 120, hint: 'Crack the crust first, then pry it up from the crack',
+      pieces: [
+        P('crust', 320, -40, 130),
+        P('soft', 300, 85, 110, { e: 1.3, a: 't' }),
+        P('crust', 290, 185, 100),
+        P('soft', 360, -125, 80),
+        P('dry', 220, 135, 55)
+      ] },
+
+    { name: 'Bits Everywhere', par: 130, hint: 'Lots of little bits. Take your time',
+      pieces: [
+        P('dry', 210, -90, 55), P('flaky', 300, -70, 60), P('dry', 400, -95, 55),
+        P('flaky', 260, -20, 55), P('dry', 380, -40, 60), P('flaky', 330, 15, 60),
+        P('dry', 420, 50, 50), P('flaky', 250, 70, 55), P('dry', 340, 100, 60),
+        P('flaky', 280, 150, 60), P('dry', 400, 170, 55), P('flaky', 230, 205, 55),
+        P('dry', 360, 225, 60), P('flaky', 300, 265, 55)
+      ] },
+
+    { name: 'Deep Inside', par: 110, hint: 'Close to the eardrum. Stay away from the middle',
+      pieces: [
+        P('dry', 190, -90, 55), P('flaky', 188, -30, 55), P('dry', 192, 30, 55),
+        P('flaky', 188, 90, 55), P('dry', 190, 150, 55), P('soft', 192, 210, 55),
+        P('sheet', 340, -60, 110, { e: 1.2, a: 't', c: 0.5 }),
+        P('flaky', 360, 120, 70)
+      ] },
+
+    { name: 'Big Cleanup', par: 160, hint: 'Clear it all out',
+      pieces: [
+        P('sheet', 310, -45, 160, { e: 1.25, a: 't', c: 0.6 }),
+        P('crust', 300, 60, 120),
+        P('soft', 300, 165, 110, { e: 1.3, a: 'r' }),
+        P('dry', 300, -135, 80),
+        P('dry', 220, 110, 60),
+        P('flaky', 410, 15, 60),
+        P('flaky', 410, 225, 70),
+        P('flaky', 200, -90, 55)
+      ] },
+
+    { name: 'Ancient Wax', par: 220, hint: 'Years of buildup. No rush',
+      pieces: [
+        P('sheet', 320, -60, 170, { e: 1.2, a: 't', c: 0.65 }),
+        P('sheet', 330, 140, 130, { e: 1.3, a: 'r', c: 0.5 }),
+        P('crust', 310, 40, 140),
+        P('crust', 320, -155, 100),
+        P('soft', 340, 255, 100, { e: 1.2, a: 't' }),
+        P('soft', 205, 90, 70),
+        P('dry', 420, -15, 60),
+        P('dry', 420, 90, 55),
+        P('flaky', 205, -100, 60),
+        P('flaky', 210, -10, 55),
+        P('flaky', 205, 175, 55),
+        P('dry', 190, 220, 55),
+        P('flaky', 435, -105, 50)
+      ] }
+  ];
+
+  var save = { best: {}, sens: 1, muted: false, endlessBest: 0 };
+  function loadSave() {
+    try {
+      var raw = W.localStorage && W.localStorage.getItem(LS_KEY);
+      if (raw) {
+        var o = JSON.parse(raw);
+        if (o && typeof o === 'object') {
+          if (o.best && typeof o.best === 'object') save.best = o.best;
+          if (typeof o.sens === 'number') save.sens = o.sens;
+          if (typeof o.muted === 'boolean') save.muted = o.muted;
+          if (typeof o.endlessBest === 'number') save.endlessBest = o.endlessBest;
+        }
+      }
+    } catch (e) {}
+  }
+  function writeSave() {
+    try { if (W.localStorage) W.localStorage.setItem(LS_KEY, JSON.stringify(save)); } catch (e) {}
+  }
+
+  var mode = 'menu';            // 'menu' | 'level' | 'endless'
+  var phase = 'menu';           // 'menu' | 'play' | 'paused' | 'ending' | 'result' | 'fail'
+  var levelIdx = 0, endlessRound = 1, endlessBase = 1;
+  var def = null, world = null, seed = 0;
+  var tip = { x: TIP_START.x, y: TIP_START.y, down: false };
+  var elapsed = 0, painSec = 0, painFullT = 0, endT = 0, t = 0;
+  var beforeSnap = null, afterSnap = null, needBefore = false;
+  var counts = { tears: 0, whole: 0, removed: 0, detach: 0 };
+  var canvasCss = 300, dpr = 1;
+  var lastNow = 0;
+  var sessionTips = { carry: 0, drop: 0, crack: 0 };
+  var levelFlags = {};
+  var errT = -10;
+
+  var $ = function (id) { return D.getElementById(id); };
+  var el = {};
+
+  function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
+  function fmtTime(s) {
+    s = Math.max(0, Math.floor(s));
+    return Math.floor(s / 60) + ':' + (s % 60 < 10 ? '0' : '') + (s % 60);
+  }
+  function rng(s) {
+    s = (s >>> 0) || 1;
+    return function () { s ^= s << 13; s >>>= 0; s ^= s >> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; };
+  }
+  function sfx(fn, a, b) {
+    try { if (W.Sfx && typeof W.Sfx[fn] === 'function') W.Sfx[fn](a, b); } catch (e) {}
+  }
+  function hasSheet(d) {
+    if (!d || !d.pieces) return false;
+    for (var i = 0; i < d.pieces.length; i++) if (d.pieces[i].type === 'sheet') return true;
+    return false;
+  }
+  function reduceMotion() {
+    try { return W.matchMedia && W.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; }
+  }
+  function safeSnapshot() {
+    try { return (W.Renderer && Renderer.snapshot) ? Renderer.snapshot() : null; } catch (e) { return null; }
+  }
+  function copyCanvas(src) {
+    if (!src) return null;
+    try {
+      var c = D.createElement('canvas');
+      c.width = src.width || 1; c.height = src.height || 1;
+      var g = c.getContext && c.getContext('2d');
+      if (!g) return src;
+      g.drawImage(src, 0, 0);
+      return c;
+    } catch (e) { return src; }
+  }
+
+  var hint = { base: '', timer: 0, prio: 0, last: {} };
+  function setHintText(text, kind) {
+    if (!el.hintTxt) return;
+    if (el.hintTxt.textContent !== text) el.hintTxt.textContent = text;
+    el.hint.className = kind || '';
+  }
+  function baseHint(text) {
+    hint.base = text || ''; hint.timer = 0; hint.prio = 0;
+    setHintText(hint.base, '');
+  }
+  function tipHint(text, kind, dur, prio, cool) {
+    prio = prio || 1;
+    var now = t, last = hint.last[text];
+    if (cool && last != null && now - last < cool) return;
+    if (hint.timer > 0 && prio < hint.prio) return;
+    hint.last[text] = now;
+    hint.timer = dur || 2.5; hint.prio = prio;
+    setHintText(text, kind || 'tip');
+  }
+  function updateHint(dt) {
+    if (hint.timer > 0) {
+      hint.timer -= dt;
+      if (hint.timer <= 0) { hint.prio = 0; setHintText(hint.base, ''); }
+    }
+  }
+
+  function levelTitle() {
+    if (mode === 'endless') return 'Endless · Round ' + endlessRound;
+    return 'Level ' + (levelIdx + 1) + ' · ' + (def && def.name || '');
+  }
+
+  function estimatePar(d) {
+    var s = 20;
+    for (var i = 0; i < d.pieces.length; i++) {
+      var p = d.pieces[i], k = { sheet: 0.18, dry: 0.16, flaky: 0.12, soft: 0.2, crust: 0.3 }[p.type] || 0.18;
+      s += 6 + (p.size || 80) * k;
+    }
+    return Math.round(s / 5) * 5;
+  }
+
+  function endlessDifficulty(round) { return clamp((round - 1) / 12, 0, 1); }
+
+  function fallbackRandomLevel(sd, diff) {
+    var r = rng(sd * 2654435761), types = ['flaky', 'dry', 'sheet', 'soft', 'crust'];
+    var n = 3 + Math.round(diff * 8), pieces = [], tries = 0;
+    while (pieces.length < n && tries++ < 400) {
+      var tmax = Math.min(types.length, 2 + Math.floor(diff * 4) + 1);
+      var type = types[Math.floor(r() * tmax)];
+      var size = Math.round(55 + r() * (60 + diff * 60));
+      var rad = 170 + size / 2 + r() * (440 - 170 - size / 2);
+      if (rad > 440) rad = 440;
+      var p = P(type, rad, r() * 360, size, type === 'sheet' ? { e: 1.2, a: 't', c: 0.5 } : null);
+      var ok = true;
+      for (var i = 0; i < pieces.length; i++) {
+        var q = pieces[i], dx = p.x - q.x, dy = p.y - q.y;
+        if (Math.sqrt(dx * dx + dy * dy) < (p.size + q.size) * 0.6 + 12) { ok = false; break; }
+      }
+      if (ok) pieces.push(p);
+    }
+    return { pieces: pieces };
+  }
+
+  function makeEndlessDef(round) {
+    var sd = endlessBase + round * 7919;
+    var d = null;
+    try {
+      if (W.WaxPhysics && typeof WaxPhysics.randomLevel === 'function') d = WaxPhysics.randomLevel(sd, endlessDifficulty(round));
+    } catch (e) { d = null; }
+    if (!d || !d.pieces || !d.pieces.length) d = fallbackRandomLevel(sd, endlessDifficulty(round));
+    var out = {};
+    for (var k in d) if (Object.prototype.hasOwnProperty.call(d, k)) out[k] = d[k];
+    out.name = 'Endless · Round ' + round;
+    out.hint = d.hint || (round === 1 ? 'Endless mode: more wax every round' : 'Take it slow and get it out in one piece');
+    out.par = d.par || estimatePar(out);
+    return { def: out, seed: sd };
+  }
+
+  function begin(d, sd) {
+    def = d; seed = sd;
+    world = WaxPhysics.createWorld(d, sd);
+    if (!world.events) world.events = [];
+    try { Renderer.setLevel(world, sd); } catch (e) { logErr(e); }
+    tip.x = TIP_START.x; tip.y = TIP_START.y; tip.down = false;
+    clearPointers();
+    elapsed = 0; painSec = 0; painFullT = 0; endT = 0;
+    counts = { tears: 0, whole: 0, removed: 0, detach: 0 };
+    levelFlags = {};
+    beforeSnap = null; afterSnap = null; needBefore = true;
+    for (var k = 0; k < starTimers.length; k++) clearTimeout(starTimers[k]);
+    starTimers = [];
+    el.name.textContent = levelTitle();
+    hud.clean = -1; hud.pain = -1; hud.time = -1; hud.hot = null;
+    updateHUD(true);
+    baseHint(d.hint || '');
+    phase = 'play';
+    show(null);
+    sfx('play', 'start');
+    lastNow = 0;
+    if (W.Plat) Plat.play();
+  }
+
+  function startLevel(i) {
+    mode = 'level';
+    levelIdx = clamp(i | 0, 0, LEVELS.length - 1);
+    begin(LEVELS[levelIdx], 1000 + levelIdx * 37);
+  }
+  function startEndless(round, keepBase) {
+    mode = 'endless';
+    if (!keepBase) endlessBase = ((Date.now() >>> 3) & 0xfffff) + 1;
+    endlessRound = Math.max(1, round | 0);
+    var e = makeEndlessDef(endlessRound);
+    begin(e.def, e.seed);
+  }
+  function restart() {
+    if (mode === 'endless') startEndless(endlessRound, true);
+    else startLevel(levelIdx);
+  }
+  function firstUncleared() {
+    for (var i = 0; i < LEVELS.length; i++) if (!save.best[i]) return i;
+    return 0;
+  }
+
+  function pause() {
+    if (phase !== 'play') return;
+    phase = 'paused';
+    if (W.Plat) Plat.stop();
+    clearPointers();
+    syncSettingsUI();
+    show('scr-pause');
+  }
+  function resume() {
+    if (phase !== 'paused') return;
+    phase = 'play';
+    lastNow = 0;
+    show(null);
+    if (W.Plat) Plat.play();
+  }
+  function toMenu(screen) {
+    phase = 'menu'; mode = 'menu';
+    if (W.Plat) Plat.stop();
+    clearPointers();
+    sfx('stopAmbient');
+    if (screen === 'scr-select') buildSelect();
+    show(screen || 'scr-start');
+  }
+
+  function calcStars(time, pain, sheets, d) {
+    var par = d.par || estimatePar(d);
+    var stars = 1;
+    if (time <= 2 * par) stars = 2;
+    var sheetOk = !hasSheet(d) || sheets >= 1;
+    if (time <= par && pain < PAIN_SMALL && sheetOk) stars = 3;
+    if (pain > PAIN_HEAVY) stars = Math.max(1, stars - 1);
+    return stars;
+  }
+  function painWord(p) {
+    if (p < 0.3) return 'None';
+    if (p < PAIN_SMALL) return 'Mild';
+    if (p < PAIN_HEAVY) return 'Some';
+    return 'Ouch';
+  }
+
+  function finishWin() {
+    afterSnap = safeSnapshot();
+    phase = 'result';
+    if (W.Plat) Plat.stop();
+    clearPointers();
+    var st = world.stats || {};
+    var sheets = typeof st.wholeSheets === 'number' ? st.wholeSheets : counts.whole;
+    var tears = typeof st.tears === 'number' ? st.tears : counts.tears;
+    var stars = calcStars(elapsed, painSec, sheets, def);
+    var note = '';
+    if (mode === 'level') {
+      var prev = save.best[levelIdx] || 0;
+      if (stars > prev) { save.best[levelIdx] = stars; if (prev) note = 'New record!'; }
+      writeSave();
+    } else {
+      if (endlessRound > (save.endlessBest || 0)) { save.endlessBest = endlessRound; note = 'Endless best: round ' + endlessRound; writeSave(); }
+    }
+    sfx('play', 'win');
+    showResult({ stars: stars, time: elapsed, sheets: sheets, tears: tears, pain: painSec, note: note });
+  }
+
+  function finishFail() {
+    phase = 'fail';
+    if (W.Plat) Plat.stop();
+    clearPointers();
+    sfx('play', 'fail');
+    syncRevive();
+    show('scr-fail');
+  }
+  function syncRevive() { if (el.revive) el.revive.hidden = !(W.Plat && Plat.canReward && !levelFlags.revived); }
+  function revive() {
+    if (phase !== 'fail' || !W.Plat || levelFlags.revived) return;
+    Plat.reward('revive', function () {
+      if (phase !== 'fail') return;
+      levelFlags.revived = true;
+      world.pain = 0; painFullT = 0;
+      tip.x = TIP_START.x; tip.y = TIP_START.y; tip.down = false;
+      phase = 'play'; lastNow = 0;
+      show(null); updateHUD(true);
+      Plat.play();
+    });
+  }
+  function goNext() {
+    if (mode === 'endless') startEndless(endlessRound + 1, true);
+    else if (levelIdx < LEVELS.length - 1) startLevel(levelIdx + 1);
+    else startEndless(1);
+  }
+
+  var PRAISE = ['Out in one piece!', 'Perfect, one whole sheet', 'So satisfying', 'Clean and easy'];
+  function reactEvents(evs) {
+    if (world && world.strain > 0.72 && world.flapId != null) tipHint('Slow down, it is about to tear', 'warn', 1.2, 2, 1.5);
+    for (var i = 0; i < evs.length; i++) {
+      var ev = evs[i]; if (!ev) continue;
+      switch (ev.t) {
+        case 'tear':
+          counts.tears++;
+          tipHint('Pull slowly to keep it whole', 'tip', 2.8, 2, 4);
+          break;
+        case 'pain':
+          if (ev.drum) tipHint('Ouch! Stay off the eardrum in the middle', 'warn', 2.2, 3, 1.5);
+          else if ((ev.amount || 0) > 0.05) tipHint('Too fast, that hurts', 'warn', 2, 3, 2);
+          break;
+        case 'detach':
+          counts.detach++;
+          if (sessionTips.carry < 2 || (mode === 'level' && levelIdx === 0 && !levelFlags.carry)) {
+            sessionTips.carry++; levelFlags.carry = true;
+            tipHint('Drag it past the edge to take it out', 'tip', 3.5, 2);
+          }
+          break;
+        case 'remove':
+          counts.removed++;
+          if (ev.whole) {
+            counts.whole++;
+            if ((ev.cells || 0) > 200 || piecesType(ev.id) === 'sheet') tipHint(PRAISE[(counts.whole - 1) % PRAISE.length], 'tip', 1.8, 1);
+          }
+          break;
+        case 'drop':
+          if (sessionTips.drop < 2) { sessionTips.drop++; tipHint('Keep holding, or the wax falls back in', 'tip', 2.8, 2); }
+          break;
+        case 'crack':
+          if (!levelFlags.crack && sessionTips.crack < 2 && hasType('crust')) {
+            levelFlags.crack = true; sessionTips.crack++;
+            tipHint('It cracked. Pry it up from there', 'tip', 2.5, 1);
+          }
+          break;
+      }
+    }
+  }
+  function piecesType(id) {
+    if (!world || !world.pieces) return null;
+    for (var i = 0; i < world.pieces.length; i++) if (world.pieces[i].id === id) return world.pieces[i].type;
+    return null;
+  }
+  function hasType(ty) {
+    if (!def || !def.pieces) return false;
+    for (var i = 0; i < def.pieces.length; i++) if (def.pieces[i].type === ty) return true;
+    return false;
+  }
+
+  var hud = { clean: -1, pain: -1, time: -1, hot: null };
+  function updateHUD(force, remKnown) {
+    if (!world) return;
+    var rem = 1;
+    if (typeof remKnown === 'number') rem = remKnown;
+    else { try { rem = WaxPhysics.remainingFraction(world); } catch (e) {} }
+    var clean = clamp(Math.floor((1 - rem) * 100 + 1e-6), 0, 100);
+    if (rem < WIN_FRACTION) clean = 100;
+    if (force || clean !== hud.clean) {
+      hud.clean = clean;
+      el.cleanFill.style.width = clean + '%';
+      el.cleanTxt.textContent = clean + '%';
+    }
+    var pain = Math.round(clamp(world.pain || 0, 0, 1) * 100);
+    if (force || pain !== hud.pain) { hud.pain = pain; el.painFill.style.width = pain + '%'; }
+    var hot = pain > 60;
+    if (force || hot !== hud.hot) { hud.hot = hot; el.mPain.classList.toggle('hot', hot); }
+    var sec = Math.floor(elapsed);
+    if (force || sec !== hud.time) { hud.time = sec; el.time.textContent = fmtTime(sec); }
+  }
+
+  function tick(dt) {
+    var playing = phase === 'play';
+    var input = { x: tip.x, y: tip.y, down: playing && tip.down };
+    WaxPhysics.step(world, input, dt);
+    var evs = world.events || (world.events = []);
+    try { Renderer.handleEvents(evs); } catch (e) { logErr(e); }
+    sfx('handleEvents', evs);
+    reactEvents(evs);
+    evs.length = 0;
+    sfx('update', dt, input);
+    try { Renderer.draw(world, input, t); } catch (e) { logErr(e); }
+    if (needBefore) { beforeSnap = safeSnapshot(); needBefore = false; }
+
+    if (playing) {
+      elapsed += dt;
+      painSec += clamp(world.pain || 0, 0, 1) * dt;
+      var rem = WaxPhysics.remainingFraction(world);
+      if (rem < WIN_FRACTION && world.carryId == null) {
+        phase = 'ending'; endT = END_DELAY; tip.down = false;
+      } else if ((world.pain || 0) >= 0.999) {
+        painFullT += dt;
+        if (painFullT > PAIN_FAIL_HOLD) { updateHUD(); finishFail(); return; }
+      } else painFullT = 0;
+      updateHUD(false, rem);
+    } else if (phase === 'ending') {
+      endT -= dt;
+      updateHUD();
+      if (endT <= 0) finishWin();
+    }
+  }
+
+  function frame(now) {
+    W.requestAnimationFrame(frame);
+    if (typeof now !== 'number') now = Date.now();
+    var dt = lastNow ? (now - lastNow) / 1000 : 1 / 60;
+    lastNow = now;
+    if (!(dt > 0)) dt = 0;
+    if (dt > 1 / 30) dt = 1 / 30;
+    t += dt;
+    try {
+      if ((phase === 'play' || phase === 'ending') && world) tick(dt);
+      else sfx('update', dt, { x: tip.x, y: tip.y, down: false });
+      updateHint(dt);
+    } catch (e) { logErr(e); }
+  }
+
+  function logErr(e) {
+    if (t - errT > 2) { errT = t; try { console.error('[ear]', e); } catch (x) {} }
+  }
+
+  var pointers = {}, activeId = null, hover = null;
+  function isUI(target) {
+    return !!(target && target.closest && target.closest('button, input, label, a, select, .screen'));
+  }
+  function moveTip(dx, dy) {
+    var k = (1000 / Math.max(1, canvasCss)) * (save.sens || 1);
+    tip.x += dx * k; tip.y += dy * k;
+    var ox = tip.x - CX, oy = tip.y - CY, r = Math.sqrt(ox * ox + oy * oy);
+    if (r > TIP_MAX_R) { tip.x = CX + ox / r * TIP_MAX_R; tip.y = CY + oy / r * TIP_MAX_R; }
+  }
+  function refreshDown() { tip.down = activeId != null && phase === 'play'; }
+  function clearPointers() {
+    for (var id in pointers) { try { el.stage.releasePointerCapture(+id); } catch (e) {} }
+    pointers = {}; activeId = null; hover = null; tip.down = false;
+  }
+  function onDown(e) {
+    sfx('unlock');
+    if (isUI(e.target)) return;
+    if (e.cancelable) e.preventDefault();
+    if (phase !== 'play') return;
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    pointers[e.pointerId] = { x: e.clientX, y: e.clientY };
+    if (activeId == null) activeId = e.pointerId;
+    try { el.stage.setPointerCapture(e.pointerId); } catch (x) {}
+    hover = null;
+    refreshDown();
+  }
+  function onMove(e) {
+    var p = pointers[e.pointerId];
+    if (p) {
+      if (e.cancelable) e.preventDefault();
+      var dx = e.clientX - p.x, dy = e.clientY - p.y;
+      p.x = e.clientX; p.y = e.clientY;
+      if (e.pointerId === activeId && phase === 'play') moveTip(dx, dy);
+      return;
+    }
+    if (e.pointerType === 'mouse' && !e.buttons && phase === 'play' && !isUI(e.target)) {
+      if (hover) moveTip(e.clientX - hover.x, e.clientY - hover.y);
+      hover = { x: e.clientX, y: e.clientY };
+    } else hover = null;
+  }
+  function onUp(e) {
+    if (!pointers[e.pointerId]) return;
+    delete pointers[e.pointerId];
+    try { el.stage.releasePointerCapture(e.pointerId); } catch (x) {}
+    if (activeId === e.pointerId) {
+      activeId = null;
+      for (var id in pointers) { activeId = +id; break; }
+    }
+    if (e.pointerType === 'mouse') hover = { x: e.clientX, y: e.clientY };
+    refreshDown();
+  }
+
+  var SCREENS = ['scr-start', 'scr-select', 'scr-pause', 'scr-result', 'scr-fail'];
+  function show(id) {
+    for (var i = 0; i < SCREENS.length; i++) {
+      var s = $(SCREENS[i]); if (s) s.classList.toggle('on', SCREENS[i] === id);
+    }
+    if (id) {
+      var first = $(id).querySelector('.btn-primary, button');
+      if (first && first.focus && !('ontouchstart' in W)) { try { first.focus({ preventScroll: true }); } catch (e) {} }
+    }
+  }
+
+  function starsHTML(n) {
+    var s = '';
+    for (var i = 0; i < 3; i++) s += i < n ? '<b>★</b>' : '☆';
+    return s;
+  }
+  function buildSelect() {
+    var g = el.selGrid; g.innerHTML = '';
+    var total = 0;
+    for (var i = 0; i < LEVELS.length; i++) {
+      var b = save.best[i] || 0; total += b;
+      var btn = D.createElement('button');
+      btn.type = 'button';
+      btn.className = 'lvl' + (b ? ' done' : '');
+      btn.setAttribute('data-act', 'level');
+      btn.setAttribute('data-i', String(i));
+      btn.setAttribute('aria-label', 'Level ' + (i + 1) + ' ' + LEVELS[i].name + ', ' + b + ' stars');
+      btn.innerHTML = '<span class="n">' + (i + 1) + '</span><span class="nm"></span><span class="st">' + starsHTML(b) + '</span>';
+      btn.querySelector('.nm').textContent = LEVELS[i].name;
+      g.appendChild(btn);
+    }
+    el.selTotal.textContent = '★ ' + total + ' / ' + (LEVELS.length * 3);
+    el.selEndless.textContent = save.endlessBest ? 'Endless · Best: round ' + save.endlessBest : 'Endless mode';
+  }
+
+  var STAR_SVG = '<svg class="star" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.6l2.85 6.03 6.6.8-4.87 4.53 1.27 6.53L12 17.3l-5.85 3.19 1.27-6.53L2.55 9.43l6.6-.8z"/></svg>';
+  var starTimers = [];
+  function showResult(r) {
+    el.rTitle.textContent = mode === 'endless' ? 'Round ' + endlessRound + ' · All clean' : (def.name + ' · All clean');
+    el.rBest.textContent = r.note || '';
+    for (var k = 0; k < starTimers.length; k++) clearTimeout(starTimers[k]);
+    starTimers = [];
+    el.rStars.innerHTML = STAR_SVG + STAR_SVG + STAR_SVG;
+    el.rStars.setAttribute('aria-label', r.stars + ' stars');
+    var nodes = el.rStars.querySelectorAll('.star');
+    var rm = reduceMotion();
+    for (var i = 0; i < 3; i++) {
+      if (i >= r.stars) continue;
+      (function (n, idx) {
+        if (rm) { n.classList.add('on'); return; }
+        starTimers.push(setTimeout(function () { n.classList.add('on'); sfx('play', 'star'); }, 450 + idx * 300));
+      })(nodes[i], i);
+    }
+    el.cmpAfter.innerHTML = ''; el.cmpBefore.innerHTML = '';
+    var a = copyCanvas(afterSnap), b = copyCanvas(beforeSnap);
+    if (a && a.nodeType === 1) el.cmpAfter.appendChild(a);
+    if (b && b.nodeType === 1) el.cmpBefore.appendChild(b);
+    setSplit(50);
+    el.rStats.innerHTML = '';
+    var items = [[fmtTime(r.time), 'Time'], [r.sheets, 'Whole'], [r.tears, 'Tears'], [painWord(r.pain), 'Pain']];
+    for (var j = 0; j < items.length; j++) {
+      var d = D.createElement('div');
+      var bb = D.createElement('b'); bb.textContent = String(items[j][0]);
+      var sp = D.createElement('span'); sp.textContent = items[j][1];
+      d.appendChild(bb); d.appendChild(sp); el.rStats.appendChild(d);
+    }
+    el.rNext.textContent = mode === 'endless' ? 'Next round' : (levelIdx < LEVELS.length - 1 ? 'Next level' : 'Endless mode');
+    show('scr-result');
+  }
+
+  function setSplit(pct) {
+    pct = clamp(+pct || 0, 0, 100);
+    var clip = 'inset(0 ' + (100 - pct) + '% 0 0)';
+    el.cmpBefore.style.clipPath = clip;
+    el.cmpBefore.style.webkitClipPath = clip;
+    el.cmpDiv.style.left = pct + '%';
+    if (+el.cmpRange.value !== Math.round(pct)) el.cmpRange.value = String(Math.round(pct));
+  }
+  function bindCompare() {
+    var dragging = null;
+    function pos(e) {
+      var r = el.cmp.getBoundingClientRect();
+      if (!r.width) return 50;
+      return (e.clientX - r.left) / r.width * 100;
+    }
+    el.cmp.addEventListener('pointerdown', function (e) {
+      dragging = e.pointerId;
+      try { el.cmp.setPointerCapture(e.pointerId); } catch (x) {}
+      setSplit(pos(e));
+      if (e.cancelable) e.preventDefault();
+    });
+    el.cmp.addEventListener('pointermove', function (e) { if (dragging === e.pointerId) setSplit(pos(e)); });
+    var end = function (e) { if (dragging === e.pointerId) dragging = null; };
+    el.cmp.addEventListener('pointerup', end);
+    el.cmp.addEventListener('pointercancel', end);
+    el.cmpRange.addEventListener('input', function () { setSplit(el.cmpRange.value); });
+  }
+
+  function syncSettingsUI() {
+    el.mute.setAttribute('aria-pressed', save.muted ? 'true' : 'false');
+    el.mute.setAttribute('aria-label', save.muted ? 'Turn sound on' : 'Mute');
+    el.pSound.textContent = save.muted ? 'Off' : 'On';
+    el.pSens.value = String(save.sens);
+    el.pSensVal.textContent = (+save.sens).toFixed(1) + '×';
+  }
+  function setMuted(m) {
+    save.muted = !!m;
+    sfx('setMuted', save.muted);
+    syncSettingsUI();
+    writeSave();
+  }
+
+  function onAction(act, btn) {
+    if (act !== 'toggle-sound') sfx('play', 'click');
+    switch (act) {
+      case 'start': startLevel(firstUncleared()); break;
+      case 'select': toMenu('scr-select'); break;
+      case 'home': toMenu('scr-start'); break;
+      case 'endless': startEndless(1); break;
+      case 'level': startLevel(+btn.getAttribute('data-i')); break;
+      case 'resume': resume(); break;
+      case 'restart': restart(); break;
+      case 'retry': restart(); break;
+      case 'next':
+        if (W.Plat) Plat.next(goNext); else goNext();
+        break;
+      case 'revive': revive(); break;
+      case 'toggle-sound': setMuted(!save.muted); sfx('play', 'click'); break;
+    }
+  }
+
+  var layoutQueued = false;
+  function layout() {
+    layoutQueued = false;
+    var vw = el.view.clientWidth || 0, vh = el.view.clientHeight || 0;
+    var s = Math.floor(Math.min(vw - 8, vh));
+    if (!(s > 0)) s = Math.floor(Math.min(W.innerWidth || 320, (W.innerHeight || 480) - 140));
+    s = Math.max(160, s);
+    dpr = Math.min(W.devicePixelRatio || 1, 2);
+    if (s * dpr > 1440) dpr = Math.max(1, 1440 / s);  
+    if (s !== canvasCss || !layout.done) {
+      canvasCss = s;
+      el.canvas.style.width = s + 'px';
+      el.canvas.style.height = s + 'px';
+      try { Renderer.resize(s, dpr); } catch (e) { logErr(e); }
+      layout.done = true;
+    }
+  }
+  function queueLayout() {
+    if (layoutQueued) return;
+    layoutQueued = true;
+    W.requestAnimationFrame(layout);
+  }
+
+  var started = false;
+  function start(data) {
+    if (started) return;
+    started = true;
+    if (!data || typeof data !== 'object') data = (W.claude && W.claude.hot && W.claude.hot.data) || {};
+
+    loadSave();
+    if (data.best && typeof data.best === 'object') save.best = data.best;
+    if (typeof data.sens === 'number') save.sens = clamp(data.sens, 0.5, 2);
+    if (typeof data.muted === 'boolean') save.muted = data.muted;
+    save.sens = clamp(+save.sens || 1, 0.5, 2);
+
+    el.stage = $('stage'); el.view = $('view'); el.canvas = $('cv');
+    el.hint = $('hint'); el.hintTxt = $('hint-txt');
+    el.name = $('hud-name'); el.time = $('hud-time');
+    el.cleanFill = $('hud-clean-fill'); el.cleanTxt = $('hud-clean-txt');
+    el.painFill = $('hud-pain-fill'); el.mPain = $('m-pain');
+    el.revive = $('f-revive');
+    if (W.Plat) Plat.onChange(syncRevive);
+    el.mute = $('btn-mute'); el.pause = $('btn-pause');
+    el.selGrid = $('sel-grid'); el.selTotal = $('sel-total'); el.selEndless = $('sel-endless');
+    el.pSound = $('p-sound'); el.pSens = $('p-sens'); el.pSensVal = $('p-sens-val');
+    el.rTitle = $('r-title'); el.rStars = $('r-stars'); el.rBest = $('r-best'); el.rStats = $('r-stats'); el.rNext = $('r-next');
+    el.cmp = $('cmp'); el.cmpAfter = $('cmp-after-wrap'); el.cmpBefore = $('cmp-before'); el.cmpDiv = $('cmp-div'); el.cmpRange = $('cmp-range');
+
+    try { Renderer.init(el.canvas, { dpr: Math.min(W.devicePixelRatio || 1, 2) }); } catch (e) { logErr(e); }
+    layout();
+
+    el.stage.addEventListener('pointerdown', onDown, { passive: false });
+    el.stage.addEventListener('pointermove', onMove, { passive: false });
+    el.stage.addEventListener('pointerup', onUp);
+    el.stage.addEventListener('pointercancel', onUp);
+    el.stage.addEventListener('lostpointercapture', function (e) { if (pointers[e.pointerId]) onUp(e); });
+    el.stage.addEventListener('pointerleave', function (e) { if (e.pointerType === 'mouse') hover = null; });
+    D.addEventListener('pointerdown', function () { sfx('unlock'); }, true);
+
+    var stopIfStage = function (e) { if (!(e.target && e.target.closest && e.target.closest('.screen'))) { if (e.cancelable) e.preventDefault(); } };
+    D.addEventListener('touchmove', stopIfStage, { passive: false });
+    D.addEventListener('touchstart', function (e) { if (e.touches && e.touches.length > 1 && e.cancelable) e.preventDefault(); }, { passive: false });
+    D.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+    D.addEventListener('selectstart', function (e) { if (!(e.target && e.target.closest && e.target.closest('input'))) e.preventDefault(); });
+    D.addEventListener('dblclick', function (e) { e.preventDefault(); }, { passive: false });
+    D.addEventListener('gesturestart', function (e) { e.preventDefault(); });
+
+    D.addEventListener('click', function (e) {
+      var b = e.target && e.target.closest && e.target.closest('[data-act]');
+      if (b) { onAction(b.getAttribute('data-act'), b); }
+    });
+    el.pause.addEventListener('click', function () { sfx('play', 'click'); pause(); });
+    el.mute.addEventListener('click', function () { sfx('unlock'); setMuted(!save.muted); });
+    el.pSens.addEventListener('input', function () {
+      save.sens = clamp(parseFloat(el.pSens.value) || 1, 0.5, 2);
+      el.pSensVal.textContent = save.sens.toFixed(1) + '×';
+      writeSave();
+    });
+    D.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' || e.key === 'p' || e.key === 'P') {
+        if (phase === 'play') pause(); else if (phase === 'paused') resume();
+      }
+    });
+
+    bindCompare();
+    W.addEventListener('resize', queueLayout);
+    W.addEventListener('orientationchange', queueLayout);
+    if (W.visualViewport) W.visualViewport.addEventListener('resize', queueLayout);
+    D.addEventListener('visibilitychange', function () { if (D.hidden) pause(); });
+    W.addEventListener('blur', function () { clearPointers(); });
+
+    sfx('setMuted', save.muted);
+    syncSettingsUI();
+    buildSelect();
+
+    try {
+      if (W.claude && W.claude.hot && typeof W.claude.hot.snapshot === 'function') {
+        W.claude.hot.snapshot(function () {
+          return { level: mode === 'endless' ? endlessRound : levelIdx, mode: mode, best: save.best, sens: save.sens, muted: save.muted };
+        });
+      }
+    } catch (e) {}
+
+    if (data.mode === 'level' && typeof data.level === 'number') startLevel(data.level);
+    else if (data.mode === 'endless' && typeof data.level === 'number') startEndless(data.level);
+    else show('scr-start');
+
+    W.requestAnimationFrame(frame);
+  }
+
+  function boot() {
+    var hot = window.claude?.hot;
+    hot?.ready ? hot.ready(start) : start(hot?.data ?? {});
+  }
+
+  W.EarGame = {
+    levels: LEVELS,
+    get phase() { return phase; },
+    get mode() { return mode; },
+    get world() { return world; },
+    get tip() { return tip; },
+    get levelIndex() { return levelIdx; },
+    get canvasSize() { return canvasCss; },
+    startLevel: function (i) { startLevel(i); },
+    startEndless: function (r) { startEndless(r || 1); },
+    pause: pause, resume: resume,
+    calcStars: calcStars
+  };
+
+  if (D.readyState === 'loading') D.addEventListener('DOMContentLoaded', boot);
+  else boot();
+})();
+
+</script>
+</body>
+</html>

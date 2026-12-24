@@ -43,6 +43,7 @@
   button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   .btn-primary { background: var(--accent); color: var(--accent-ink); font-weight: 600; }
   .btn-primary:hover { background: #efc17a; }
+  [hidden] { display: none !important; }
   .btn-ghost:hover { background: rgba(243, 235, 226, 0.12); }
   .btn-wide { width: 100%; padding: 0 20px; height: 52px; font-size: 17px; }
 
@@ -275,6 +276,7 @@
     <h2>太疼了</h2>
     <p class="sub" style="text-align:center;margin-bottom:8px">动作轻一点、慢一点，别刮光秃的皮肤，也别碰中间的鼓膜。</p>
     <button class="btn-primary btn-wide" type="button" data-act="retry">再试一次</button>
+    <button class="btn-ghost btn-wide" type="button" data-act="revive" id="f-revive" hidden>🎬 看广告，接着挖</button>
     <button class="btn-ghost btn-wide" type="button" data-act="select">选关</button>
   </div>
 </section>
